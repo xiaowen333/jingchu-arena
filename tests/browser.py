@@ -25,12 +25,12 @@ def local_server():
     if os.getenv('GAME_URL'):
         yield os.getenv('GAME_URL')
         return
-    handler = partial(SilentServer, directory=PROJECT/'public')
+    handler = partial(SilentServer, directory=HTML.parent)
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
-            yield 'http://127.0.0.1:' + str(server.server_port) + '/'
+            yield 'http://127.0.0.1:' + str(server.server_port) + '/' + ('' if HTML.name=='index.html' else HTML.name)
         finally:
             server.shutdown()
             worker.join()
@@ -86,7 +86,7 @@ def play(page,url):
     click('tourMode',0)
     click('speech');click('guide');click('ambient');click('back')
     expected=dict(world=False,light='auto',voices='mix' if page.locator('#narratives').count() else 'guide',speed=4,sound=False,reduce=True,skipBots=True,autoMove=True,scene='auto',
-                  tourMode=0,hd=False,muted=False,guide=False,caption=True,local=True,dub=True,reader='auto',
+                  tourMode=0,hd=False,muted=False,guide=False,caption=True,local=True,dub=True,
                   readQuiz=False,volume=.72,ambient=False,personal=True)
     assert page.evaluate('k=>JSON.parse(localStorage.getItem(k))',SETTINGS_KEY)==expected
     click('close')
@@ -134,11 +134,11 @@ def play(page,url):
     page.set_viewport_size(dict(width=1366,height=768))
     click('item',0);title('如意骰')
     assert page.locator('.route-choice').count()==6
-    click('target',1);title('购置地盘')
+    click('target',1);title('买下来啵？')
     saved=state()
     assert saved['players'][0]['items'][0]==0
     assert saved['players'][0]['pos']==1
-    page.reload();title('购置地盘')
+    page.reload();title('买下来啵？')
     assert state()==saved
     page.keyboard.press('Escape')
     click('choice')
@@ -185,10 +185,10 @@ def play(page,url):
     assert not any(p['bot'] for p in a['players'])
     assert a['limit']==12
     snap('hotseat')
-    click('plot',1);click('target',1);title('购置地盘');click('choose','buy')
+    click('plot',1);click('target',1);title('买下来啵？');click('choose','buy')
     roll_ready()
     assert state()['turn']==1
-    click('item',0);click('target',1);title('支付租金');check_dialog()
+    click('item',0);click('target',1);title('来交租咧');check_dialog()
     snap('rent')
     click('choose','use');roll_ready()
     assert state()['turn']==1 and state()['round']==2
@@ -211,8 +211,8 @@ def play(page,url):
     print('Hotseat, switching characters, rent waiver and save import/export OK',flush=True)
     # Save fixtures use the public on-disk format. Exercise every decision at narrow width.
     page.set_viewport_size(dict(width=320,height=640))
-    for pos,label,button in [(4,'荆楚机遇','ok'),(8,'搭乘高铁','skip'),(11,'湖北有奖问答',0),
-                             (22,'锦囊铺',1),(39,'湖北有奖问答',1),(6,'购置地盘','skip')]:
+    for pos,label,button in [(4,'荆楚机遇','ok'),(8,'搭乘高铁','skip'),(11,'答题赢金币',0),
+                             (22,'锦囊铺',1),(39,'答题赢金币',1),(6,'买下来啵？','skip')]:
         v=json.loads(json.dumps(a))
         v.update(phase='land',seed=87)
         v['players'][0]['pos']=pos
@@ -229,7 +229,7 @@ def play(page,url):
     v=json.loads(json.dumps(a))
     v['players'][0]['pos']=34;v['phase']='land'
     load(v);title('搭乘高铁');dest=state()['offer']['options'][0]
-    click('choose',dest);title('购置地盘')
+    click('choose',dest);title('买下来啵？')
     assert state()['players'][0]['pos']==dest and state()['players'][0]['cash']==4880+(60 if state().get('stamp') else 0)
     click('choose','buy');roll_ready()
     print('All special stops and rail settlement on mobile OK',flush=True)

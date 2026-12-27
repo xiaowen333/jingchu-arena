@@ -133,7 +133,7 @@ def board(b,url):
     offer=state(p)['offer'];assert offer['kind']=='visit'
     assert offer['tale']=='simenkou'
     waitAudio(p,'simenkou')
-    assert p.locator('.real-turn .question').inner_text()=='“屋里房子”租出去给人开了什么店？'
+    assert p.locator('.real-turn .question').inner_text()=='“屋里房子”租给别个开了个么店？'
     pick=offer['order'].index(0)
     assert p.locator('.real-turn .answer-option strong').nth(pick).inner_text()=='米铺'
     action(p,'choose',pick)

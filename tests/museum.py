@@ -181,28 +181,21 @@ def learning_and_sound(browser,url):
     original=game(p)
     click(p,'speech')
     assert '武汉' in p.locator('[data-voice-state]').inner_text()
-    assert 'Remote' not in p.locator('#device-reader').inner_text()
-    # Explicitly exercise the device reader and the native-only fallback.
+    # Fake Mandarin, Wuhan-labelled and remote readers are all ignored.
+    assert not p.locator('#device-reader,[data-action=local]').count()
     assert ctl(p,'dub').get_attribute('aria-checked')=='true'
-    click(p,'dub')
-    def words():return p.evaluate('()=>readings.at(-1)')
-    def length():return p.evaluate('readings.length')
+    click(p,'dub');click(p,'audition','welcome')
+    assert '来咧' in p.locator('#spoken').inner_text() and p.evaluate('readings.length')==0
+    click(p,'dub');click(p,'volume',0.37);click(p,'audition','welcome')
+    p.wait_for_function("dubEvents.at(-1)?.id==='welcome'")
     click(p,'audition','welcome')
-    assert '来咧' in words()['text'] and words()['voice']=='local:w'
-    click(p,'audition','welcome')
-    assert p.evaluate("cancels>=1")
-    click(p,'local','false');click(p,'volume',0.37);click(p,'audition','welcome')
-    assert '欢迎' in words()['text'] and words()['voice']=='local:m' and words()['volume']==.37
-    p.locator('#device-reader').select_option('1')
-    click(p,'audition','good')
-    assert words()['voice']=='local:w'
+    assert p.evaluate("dubEvents.at(-1).aborted")
     click(p,'muted')
-    n=length()
     click(p,'audition','miss')
-    assert length()==n
-    click(p,'muted');click(p,'local','true');click(p,'readQuiz')
+    assert p.evaluate('dubEvents.length')==1
+    click(p,'muted')
     click(p,'back')
-    assert prefs(p)['readQuiz'] and prefs(p)['local']
+    assert prefs(p)['readQuiz'] and prefs(p)['local'] and prefs(p)['volume']==.37
     for i in [1,2,3,0]:
         click(p,'scenes');click(p,'scene',i)
         p.wait_for_function('t=>cues.filter(c=>c.loop).at(-1)?.offset===t',arg=AMBIENCE[i][0])
@@ -210,29 +203,33 @@ def learning_and_sound(browser,url):
     click(p,'school')
     assert p.locator('.theme-grid button').count()==8
     assert ctl(p,'start-study','review').is_disabled()
-    click(p,'start-study',7)
+    click(p,'start-study','voiced')
     for i in range(5):
-        q=p.locator('.question').inner_text()
-        assert '方言乡音' in p.locator('.study-category').inner_text()
+        title=p.locator('.question').inner_text()
+        assert title and p.locator('.study-category').count()==1
         options=p.locator('.answer-option strong').all_inner_texts()
-        txt=words()['text']
-        assert txt.startswith(q),(txt,q)
-        for ix,option in enumerate(options):
-            assert ('甲乙丙'[ix]+'，'+option+'。') in txt,txt
+        assert len(set(options))==3
+        p.wait_for_function("dubEvents.at(-1)?.id.startsWith('c') && dubEvents.at(-1).offset===0")
+        source=p.evaluate("dubEvents.at(-1).id")
         assert ctl(p,'listen').get_attribute('aria-pressed')=='true'
         click(p,'listen')
         assert ctl(p,'listen').get_attribute('aria-pressed')=='false'
+        before=p.evaluate('dubEvents.length')
         click(p,'listen')
-        assert words()['text']==txt
+        p.wait_for_function("n=>dubEvents.length>n",arg=before)
+        assert p.evaluate("dubEvents.at(-1).id")==source
+        before=p.evaluate('dubEvents.length')
         click(p,'answer-study',i%3)
         assert p.locator('.explain').count()==1
         assert p.locator('.answer-option.hit').count()==1
         assert p.locator('.answer-option:disabled').count()==3
+        p.wait_for_function("n=>dubEvents.length>n",arg=before)
+        fact=p.evaluate("dubEvents.at(-1)")
+        assert fact['offset']>0 and fact['id']==source
         assert ctl(p,'listen').get_attribute('aria-pressed')=='true'
-        assert p.locator('.explain p').inner_text() in words()['text']
+        assert p.locator('.explain p').inner_text()
         click(p,'listen')
-        correct=p.locator('.answer-option.hit strong').inner_text()
-        assert words()['text'].startswith('正确答案是，'+correct+'。')
+        assert p.evaluate('readings.length')==0
         click(p,'next-study')
     assert p.locator('.study-summary>div').count()==5
     assert game(p)==original
@@ -246,38 +243,40 @@ def learning_and_sound(browser,url):
     assert not prefs(p)['guide'] and not prefs(p)['readQuiz']
     click(p,'guide');click(p,'back')
     click(p,'plot',1);click(p,'target',1)
-    assert words()['text']=='一点！'
+    p.wait_for_function("dubEvents.at(-1)?.id==='roll1'")
     click(p,'advance')
     p.locator('.kind-visit').wait_for()
-    assert '黄鹤楼' in words()['text']
+    p.wait_for_function("dubEvents.at(-1)?.id==='stop0'")
     saved=game(p)
     assert saved['offer']['kind']=='visit'
-    click(p,'listen')
-    assert p.locator('p.question').inner_text() in words()['text']
+    assert p.locator('p.question').inner_text()
+    assert p.locator('[data-action=listen],[data-action=voicebook]').count()>=1
     click(p,'gallery',0)
-    assert '黄鹤楼' in words()['text']
+    p.wait_for_function("dubEvents.at(-1)?.id==='tower'")
+    assert '黄鹤楼' in p.locator('#spoken').inner_text()
     click(p,'back');assert game(p)==saved
     p.reload();assert game(p)==saved
     pos=saved['offer']['order'].index(0)
     click(p,'choose',pos)
     after=game(p)
     assert after['offer']['kind']=='story' and after['players'][0]['cash']==5080
-    click(p,'listen');assert '正确答案' in words()['text']
+    assert p.evaluate('readings.length')==0
     p.reload()
     assert game(p)==after
     click(p,'choose','ok');click(p,'choose','buy')
     assert game(p)['players'][0]['cash']==4680
     assert not errors,errors
     p.close()
-    print('Device reader integration, tone selection, shuffled readout, offline progress, local question, save and reward OK',flush=True)
+    print('Recorded-only speech, mute, replay, questions and facts, offline progress, local question, save and reward OK',flush=True)
 
 def no_device(browser,url):
     p,errors=doc(browser,url,soft=True,reader=False)
     p.evaluate("Object.defineProperty(window,'speechSynthesis',{value:null,configurable:true})")
     click(p,'speech');click(p,'audition','welcome')
     assert '来咧' in p.locator('#spoken').inner_text()
-    click(p,'back');click(p,'school');click(p,'start-study',5);click(p,'listen')
-    assert '中文朗读' in p.locator('#spoken').inner_text()
+    click(p,'dub');click(p,'back');click(p,'school');click(p,'start-study',5)
+    assert not ctl(p,'listen').count()
+    assert p.locator('p.question').inner_text() and ctl(p,'voicebook').is_visible()
     click(p,'answer-study',1)
     assert p.locator('.explain').count()==1
     click(p,'close')
@@ -296,7 +295,7 @@ def sound_questions(browser,url):
             p.wait_for_timeout(250)
             p.screenshot(path=dest/(tag+'.png'))
     click(p,'school')
-    assert p.locator('.hearing-entry').inner_text().endswith('0/10')
+    assert p.locator('.hearing-entry[data-value="8"]').inner_text().endswith('0/10')
     screenshot('school')
     click(p,'start-study',8)
     seen=set()
@@ -395,7 +394,6 @@ def sound_tour(browser,url):
     p,errors=doc(browser,url,soft=True)
     original=game(p)
     click(p,'speech')
-    click(p,'dub') # check exact device readout separately from the embedded scores
     click(p,'soundtrip')
     p.context.set_offline(True)
     def trip(key):return p.locator('[data-trip="'+str(key)+'"]')
@@ -410,7 +408,8 @@ def sound_tour(browser,url):
         if i:trip(i).click()
         p.wait_for_function('t=>cues.some(c=>c.offset===t&&c.power>0)',arg=CUTS[sound][0])
         assert trip(i).get_attribute('aria-pressed')=='true'
-        assert p.locator('.trip-text b').inner_text().strip('“”')==p.evaluate("readings.at(-1).text")
+        p.wait_for_function("k=>dubEvents.at(-1)?.id===k",arg='trip'+str(i))
+        assert p.locator('.trip-text b').inner_text().strip('“”') and p.evaluate('readings.length')==0
         if i in [0,6,8]:capture(i)
         if i==4:
             for w,h in [(568,320),(320,568),(1366,768),(390,844)]:

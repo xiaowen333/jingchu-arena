@@ -56,7 +56,7 @@ def studio_test(browser,url):
     assert p.evaluate('calls')==0
     assert '来咧' in p.locator('.cue-script').inner_text()
     capture('first')
-    for i,count in enumerate([17,12,32,5,9,32]):
+    for i,count in enumerate([17,12,32,5,9,32,12,300,900,300]):
         tab(i)
         assert p.locator('[data-line] option').count()==count
         use('prev');assert p.locator('[data-line]').input_value()==str(count-1)
@@ -122,11 +122,10 @@ def studio_test(browser,url):
     click(p,'personal');click(p,'audition','welcome')
     p.wait_for_function("dubEvents.some(c=>c.id==='welcome'&&c.power>.008)")
     assert tones()==2 and p.evaluate('readings.length')==0
-    click(p,'personal');click(p,'local','false');click(p,'audition','welcome')
-    assert tones()==2 and p.evaluate('readings.length')==1
-    click(p,'local','true');click(p,'muted');click(p,'audition','welcome')
-    assert tones()==2 and p.evaluate('readings.length')==1
+    click(p,'personal');click(p,'muted');click(p,'audition','welcome')
+    assert tones()==2 and p.evaluate('readings.length')==0
     click(p,'muted')
+    if ctl(p,'readQuiz').get_attribute('aria-checked')=='true':click(p,'readQuiz')
     click(p,'voicebook');action_phase('idle')
     assert p.evaluate('calls')==0
     p.evaluate('window.slow=true')

@@ -14,6 +14,8 @@ def spy():
     folder=Path(__file__).resolve().parents[1]/'assets'/'wuhan'
     tracks={tag(f.read_bytes()):f.stem for f in folder.glob('*.mp3')}
     assert len(tracks)==107
+    for source in ('arena','quiz'):
+        tracks.update({tag(f.read_bytes()):f.stem for f in (folder.parent/source).glob('*.mp3')})
     return r"""
     (()=>{
      const labels=__TRACKS__,decoded=new WeakMap();
@@ -44,7 +46,7 @@ def spy():
          let peak=0,sum=0;
          for(let i=0;i<data.length;i++){const x=data[i];peak=Math.max(peak,Math.abs(x));sum+=x*x}
          const hit={id,peak,power:sum/data.length,duration:this.buffer.duration,
-           t:this.context.currentTime,offset:args[1]||0};
+           t:this.context.currentTime,offset:args[1]||0,length:args[2],slot:Array.from(document.querySelectorAll('#modal .answer-option')).findIndex(b=>b.classList.contains('reading-now'))};
          log.push(hit);live.add(hit);count();fired.set(this,hit);
          this.addEventListener('ended',()=>{
            hit.until=this.context.currentTime;

@@ -1,8 +1,8 @@
-CREATE TABLE rooms (
-  code TEXT PRIMARY KEY NOT NULL,
-  rev INTEGER NOT NULL,
-  expires INTEGER NOT NULL,
-  body TEXT NOT NULL
+CREATE TABLE `rooms` (
+	`code` text PRIMARY KEY NOT NULL,
+	`rev` integer NOT NULL,
+	`expires` integer NOT NULL,
+	`body` text NOT NULL
 );
 --> statement-breakpoint
-CREATE INDEX rooms_expiry ON rooms (expires);
+CREATE INDEX `rooms_expiry` ON `rooms` (`expires`);

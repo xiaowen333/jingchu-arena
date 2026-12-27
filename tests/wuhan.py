@@ -26,7 +26,7 @@ def install(browser,url):
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('request',lambda r:errors.append('Unexpected request') if not r.url.startswith((url,'data:','blob:')) else None)
-    p.add_init_script("if(!localStorage['jingchu.settings'])localStorage['jingchu.settings']=JSON.stringify({world:false,voices:'guide'})")
+    p.add_init_script("if(!localStorage['jingchu.settings'])localStorage['jingchu.settings']=JSON.stringify({world:false,voices:'guide',readQuiz:false})")
     p.add_init_script(FALLBACK)
     p.add_init_script(spy())
     p.add_init_script("Object.defineProperty(window,'speechSynthesis',{value:null,configurable:true})")
@@ -129,9 +129,9 @@ def interruption(browser,url):
     click(p,'muted')
     p.evaluate('window.delayed=0')
     click(p,'audition','welcome');latest(p,'welcome')
-    click(p,'local','false');click(p,'audition','welcome')
-    assert '欢迎' in p.locator('#spoken').inner_text() and p.evaluate('dubEvents.length')==1
-    click(p,'local','true');click(p,'guide')
+    click(p,'dub');click(p,'audition','welcome')
+    assert '来咧' in p.locator('#spoken').inner_text() and p.evaluate('dubEvents.length')==1
+    click(p,'dub');click(p,'guide')
     click(p,'close')
     click(p,'gallery')
     p.wait_for_timeout(220)
@@ -147,7 +147,7 @@ def interruption(browser,url):
     click(p,'audition','miss');latest(p,'miss')
     assert not errors and p.evaluate('peakSpeakers')==1,errors
     p.close()
-    print('No late playback after stop, mute or reader change. Manual speech, failure fallback and recovery OK',flush=True)
+    print('No late playback after stop, mute or dubbing change. Manual speech, failure fallback and recovery OK',flush=True)
 
 def fast_roll(browser,url):
     p,errors=install(browser,url)
