@@ -1,6 +1,6 @@
 // Voice comes only from game recordings or the player’s local clips.
 // A missing clip never triggers a device or cloud speech synthesizer.
-import {extras,extraText,speakable,lobbyLines,voiced} from './quiz-dub.js';
+import {extras,extraText,speakable,lobbyLines,recordedCards} from './quiz-dub.js';
 import {BOARD, QUIZ, boardFor} from './data.js';
 import {current,ranking} from './game.js';
 import {EXHIBITS} from './gallery.js';
@@ -331,6 +331,7 @@ export function soundPanel(prefs) {
   const toggle=(label,action)=>`<div class="setup-row"><b>${label}</b><button class="switch" data-action="${action}" role="switch" aria-label="${label}" aria-checked="${prefs[action]}"></button></div>`;
   const segment=(label,action,names,values)=>`<div class="setup-row"><b>${label}</b><div class="segmented">
     ${values.map((v,i)=>`<button data-action="${action}" data-value="${v}" aria-pressed="${v===prefs[action]}">${names[i]}</button>`).join('')}</div></div>`;
+  const complete=recordedCards(prefs).length;
   return ['向导与声音',`<div class="sound-deck">
     ${longEntry()}
     <div class="narrator-panel">
@@ -351,7 +352,7 @@ export function soundPanel(prefs) {
     ${onlyPeople(prefs)?'<p class="reader-note">只听真人时，报点、读题和其他合成语音不会自动播放。仍可手动试听。</p>':toggle('自动读题、选项与讲解','readQuiz')}
     ${toggle('向导字幕','caption')}
     ${clipCount()?toggle('优先播放家乡话录音','personal'):''}
-    <button class="open-sounds" data-action="start-study" data-value="voiced">${icon('volume')}<b>武汉话听题局</b><small>${voiced.length} 道完整试配</small>${icon('next')}</button>
+    <button class="open-sounds" data-action="start-study" data-value="voiced">${icon('volume')}<b>武汉话听题局</b><small>${complete?complete+' 道整题有声':'当前无整题录音'}</small>${icon('next')}</button>
     ${prefs.local?toggle('内置武汉话 AI 配音','dub'):''}
     ${segment('人声音量','volume',['轻','标准','响'],[.37,.72,1])}
     <p class="reader-note">先听武汉人的口述和你自己录的声音。AI 试配只补已录好的部分，缺的保留文字。配音台里，300 道题的题干、选项跟讲解都能单独录，录音只存在本机。</p>

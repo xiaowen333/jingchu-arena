@@ -333,7 +333,7 @@ export function dialogHTML(view,s,prefs,draft,durable,hasBack) {
     case 'voicebook':result=voicebookHTML();break;
     case 'soundtrip':result=soundtripHTML();break;
     case 'gallery':result=galleryHTML(value,read);break;
-    case 'school':result=schoolHTML();break;
+    case 'school':result=schoolHTML(prefs);break;
     case 'study':result=studyHTML(value,read,prefs);break;
     case 'choice':result=demand(s,read,prefs);break;
     case 'plot':result=plotDialog(s,value,prefs);break;

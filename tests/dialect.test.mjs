@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {QUIZ} from '../src/data.js';
-import {lobbyLines,take,keyFor,voiced,speakable,extras} from '../src/quiz-dub.js';
+import {lobbyLines,take,keyFor,voiced,speakable,extras,gaps,recordedCards} from '../src/quiz-dub.js';
 import {canRead,recordingIds,studioGroups} from '../src/guide.js';
 import {commitClips,RATE} from '../src/recordings.js';
 
@@ -17,6 +17,9 @@ test('Wuhan cue sheet, missing prompts and all recorded fragments are accounted 
   assert.equal(recordingIds.size,studioGroups.flatMap(([,v])=>v).length);
   for(const [,list] of extras)for(const row of list)assert.ok(row.id&&row.name&&row.text);
   assert.equal(voiced.length,65);
+  assert.equal(gaps().length,1092);
+  assert.deepEqual(recordedCards(preferences),voiced);
+  assert.deepEqual(recordedCards({...preferences,voices:'only'}),[]);
   assert.equal(Object.keys(cards).length,100);
   let total=0;
   for(let q=0;q<QUIZ.length;q++){
@@ -60,4 +63,10 @@ test('all 300 questions, six shuffles and mixed recordings keep the displayed sl
   assert.deepEqual(speakable(card,preferences).map(x=>x.source),['human','human','ai','ai']);
   assert.deepEqual(speakable(card,{...preferences,dub:false}).map(x=>x.slot),[-1]);
   assert.equal(speakable(card,{...preferences,personal:false})[0].source,'ai');
+  const target=Math.floor(gaps()[0]/5);
+  const missing=gaps().filter(n=>Math.floor(n/5)===target);
+  await commitClips(new Map(missing.map(n=>[keyFor(target,n%5),sample])));
+  assert.deepEqual(gaps().length,1092-missing.length);
+  assert.ok(recordedCards(preferences).includes(target));
+  assert.ok(!recordedCards({...preferences,personal:false}).includes(target));
 });

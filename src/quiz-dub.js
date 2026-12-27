@@ -14,6 +14,13 @@ export const take=(key)=>{
   return piece?{file,from:piece[0],length:piece[1]}:null;
 };
 export const voiced=QUIZ.flatMap((_,id)=>times['c'+id]?.every(Boolean)?[id]:[]);
+// One consistent index per script line, shared with the studio and CSV.
+export const cardKeys=QUIZ.map((_,q)=>Array.from({length:5},(_,i)=>keyFor(q,i)));
+export const recordedCards=(prefs={})=>cardKeys.flatMap((ids,q)=>
+  ids.every(id=>prefs.dub!==false&&prefs.voices!=='only'&&take(id)||
+    prefs.personal!==false&&getClip(id))?[q]:[]);
+export const gaps=()=>cardKeys.flatMap((ids,q)=>ids.flatMap((id,i)=>
+  !take(id)&&!getClip(id)?[q*5+i]:[]));
 export const extras=[
   ['联机',Object.entries(lobby).map(([id,[name,text]])=>({id,name,text}))],
   ['读题',QUIZ.map(([text],q)=>({id:keyFor(q,0),name:text,text}))],

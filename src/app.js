@@ -498,7 +498,11 @@ function command(action,v,button) {
     case 'school':open('school');break;
     case 'start-study':
     case 'again':{
-      const study=beginStudy(v,nowView()?.observation);
+      const study=beginStudy(v,nowView()?.observation,prefs);
+      if(v==='voiced'&&!study){
+        if(nowView()?.type!=='speech')open('speech');
+        notify('还冇有整题录音，换到真人优先、打开内置配音，或者自己录一题。');return;
+      }
       if(study){
         if(action==='again') {nowView().value=study;nowView().scroll=0;showView();announce(cueOnOpen(nowView(),s,prefs));}
         else open('study',study);
@@ -720,13 +724,18 @@ function startExpedition(mode,index=0,wait=false){
   if(rect.top<0||rect.bottom>innerHeight)stage.scrollIntoView({block:'center'});
 }
 const storyId=hash=>/^#wuhan(?:\/[a-z]+)?$/.test(hash);
-const listenFirst=arena.hash()||['#listen','#voices','#river'].includes(window.location.hash)||storyId(location.hash);
+const listenFirst=arena.hash()||['#listen','#voices','#river','#speech','#quiz','#studio'].includes(window.location.hash)||storyId(location.hash);
 refresh(!listenFirst);
 function listenLink(){
   const {hash}=window.location;
   if(arena.hash()){arena.open();return;}
   if(arena.active)return;
   if(nowView()?.type==='voicebook')return;
+  if(['#speech','#quiz','#studio'].includes(hash)){
+    if(exploring)cityMode('home');
+    closeAll(false);
+    open(hash==='#quiz'?'school':hash==='#studio'?'voicebook':'speech');return;
+  }
   if(storyId(hash)||hash==='#river'){
     const id=hash.slice('#wuhan/'.length);
     startExpedition(hash==='#river'?'river':'stories',recorded[id]?.index||0,true);return;

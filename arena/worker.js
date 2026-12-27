@@ -20,7 +20,12 @@ export default {
         const reject=async()=>{throw new Error('Missing authenticated caller');};
         return handle(request,reject,{subject:'discovery'});
       }
-      return handle(request,service,{subject});
+      const run=pathname==='/api/arena'?async input=>{
+        const reply=await service(input);
+        if(reply.status==='lobby')reply.hosted=true;
+        return reply;
+      }:service;
+      return handle(request,run,{subject});
     }
     if((pathname==='/'||pathname==='/index.html')&&['GET','HEAD'].includes(request.method)){
       return new Response(request.method==='HEAD'?null:page,{headers:documentHeaders});

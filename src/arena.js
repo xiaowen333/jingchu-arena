@@ -1,3 +1,4 @@
+import qrcode from 'qrcode-generator';
 import { esc,icon,avatar,cloud,stylePlayer } from './art.js';
 import { CHARACTERS,QUIZ } from './data.js';
 import { LENGTHS, PURSES } from './game.js';
@@ -19,7 +20,23 @@ const moveId=a=>a.type==='tick'?'walk':a.type==='roll'?
 const choices=(items,value,suffix='')=>items.map(n=>`<option value="${n}" ${n===value?'selected':''}>${n.toLocaleString('en-US')}${suffix}</option>`).join('');
 const path=()=>location.hash.match(/^#(arena|join|room)(?:\/([a-z2-9]{7}))?$/i);
 const canNetwork=()=>['http:','https:'].includes(location.protocol);
-const link=code=>location.origin+location.pathname+'#join/'+code;
+const link=(room,i)=> (room.lan?.[i]||location.origin)+location.pathname+'#join/'+room.code;
+const localOnly=room=>!room.lan&&['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+function scan(room,d){
+  const invite=link(room,d.nic);
+  const qr=qrcode(0,'M');
+  qr.addData(invite);qr.make();
+  const message=room.hosted?'先确认伙计能打开这个私有站点，再扫码进桌。':
+    localOnly(room)?'这个地址只能本机用。要喊手机上桌，用 npm run lan 启动局域网版。':
+    invite.startsWith('http://')?'手机跟电脑连到同一个 Wi-Fi，扫一扫就能进桌。':'拿手机扫一扫就能进桌。';
+  return cover(`<h2 id="arena-title">扫码来一盘</h2>
+    <p class="arena-kicker">桌号 ${esc(room.code)} <i></i> 还空 ${4-room.seats.length} 个位子</p>
+    <div class="arena-qr" role="img" aria-label="入桌二维码">${qr.createSvgTag({scalable:true,cellSize:4,margin:16})}</div>
+    <p class="arena-note">${message}</p>
+    ${room.lan?.length>1?`<label class="a-field">选电脑连的网<select data-lan>${room.lan.map((v,i)=>`<option value="${i}" ${i===d.nic?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`:''}
+    <a class="invite-text" href="${esc(invite)}" rel="noreferrer noopener" target="_blank">${esc(invite)}</a>
+    <div class="arena-foot"><button class="a-quiet" data-lobby="close">回牌桌</button><button data-lobby="copy" class="a-btn">复制邀请</button></div>`);
+}
 const jump=hash=>{try{history.replaceState(null,'',location.pathname+location.search+'#'+hash);}catch{}};
 const badge=(x,i,me,host)=>x?`<div class="waiting-seat ${i===me?'mine':''}" style="${stylePlayer(x.character)}">
     ${avatar(x.character)}<span><b>${esc(x.name)}${i===me?' · 我':''}</b><small>${i===host?'房主 · ':''}${x.agent?'MCP 玩家':'真人'}</small></span>
@@ -62,19 +79,22 @@ function roomPanel(d,room){
   let action=waiting?owner?'start':me.ready?'unready':'ready':owner&&!inGame?'rematch':'close';
   const title={start:'开局咯',ready:'我准备好咧',unready:'取消准备',close:'回棋盘',rematch:'再来一局'};
   const mcp=`请用荆楚大亨 MCP 以独立玩家身份加入桌号 ${code}。先 arena_join 入座，再用 arena_control 选 ready。每次读取 arena_view 的最新 revision 和 legal，用 arena_play 走棋、答题和经营。等别人时可用 arena_wait（若有）。玩到结算，别替我操作，也别泄露座位凭据。`;
+  if(d.qr&&waiting&&!full)return scan(room,d);
   if(d.confirm)return cover(`<h2 id="arena-title">要离桌么？</h2><p class="arena-note">${inGame?'离桌以后，这一局就交给电脑了，不能再接手。想歇口气，先点临时托管就行。':'离开这桌，回到自己的单机存档。'}</p>
     <button class="a-btn" data-lobby="leave">确定离桌</button><button class="a-quiet" data-lobby="cancel">我还要玩</button>`);
   return cover(`<h2 id="arena-title">${waiting?'等伙计上桌':inGame?'江城对局':'这盘收官了'}</h2>
     <p class="arena-kicker">${config.size} 格 <i></i> ${config.limit} 轮 <i></i> 起手 ${config.initial.toLocaleString('en-US')} 金币</p>
     <div class="arena-invite">
       <div><small>桌号</small><strong>${code}</strong></div>
-      ${waiting&&!full?`<button data-lobby="copy">${icon('players')} 复制邀请</button>`:`<span>${seats.length} 人同桌</span>`}
+      ${waiting&&!full?`<div class="invite-operations"><button data-lobby="scan">扫码</button><button data-lobby="copy">复制邀请</button></div>`:`<span>${seats.length} 人同桌</span>`}
     </div>
     <div class="arena-roster">${Array.from({length:started?seats.length:4},(_,i)=>badge(seats[i],i,you,host)).join('')}</div>
     ${waiting&&!full?`<details class="arena-mcp" ${d.ai?'open':''}><summary>${icon('robot')} 请 AI 上桌 <small> MCP </small>${icon('next')}</summary>
       <p>喊 AI 接好这边的 MCP，把邀战词发过去。等它坐下点了准备，咱们就能开局。</p>
       <button data-lobby="ai">复制邀战词</button>
-      <p>自己架服务时，MCP 地址为 <code>${esc(location.origin)}/mcp</code>。也可运行源码里的 <code>node mcp/stdio.mjs</code>。</p>
+      ${room.hosted?
+        '<p>打开 ChatGPT，选“荆楚大亨”插件。看不到工具就新开对话，再把邀战词发过去。真人跟 AI 各坐一个位子。</p>':
+        `<p>本桌服务的 MCP 地址为 <code>${esc(location.origin)}/mcp</code>。也可以用源码里的 <code>node mcp/stdio.mjs</code>。</p>`}
       <input hidden id="arena-prompt" value="${esc(mcp)}"></details>`:''}
     <p class="arena-note">${waiting?owner?seats.length<2?'再来一个就能开局。':controls.includes('start')?'都到齐咧，就等你开局。':'等伙计点准备。':me.ready?'坐稳了，等房主开局。':'点一下准备，告诉大伙你来了。':
       inGame?'每步有 150 秒考虑，超时电脑先帮你走。刷新页面能接着玩。':'房主可以再开一局。'}</p>
@@ -102,7 +122,7 @@ function unpack(packet){
 
 export function connectArena(ui){
   let room=null,ticket,work=false,pending=null,refreshId,retry=0,offset=0,restoring=false;
-  const d={tab:'create',character:0,name:'',initial:8000,limit:20,size:44,code:'',confirm:false,ai:false};
+  const d={tab:'create',character:0,name:'',initial:8000,limit:20,size:44,code:'',confirm:false,ai:false,qr:false,nic:0};
   const message=(text,error=false)=>{
     if(!root.open){if(text)ui.notify(text);return;}
     const el=root.querySelector('.arena-msg');
@@ -130,7 +150,7 @@ export function connectArena(ui){
   }
   function hide(){
     if(root.open){root.close();root.replaceChildren();ui.resume();}
-    d.confirm=false;
+    d.confirm=d.qr=false;
     if(!room&&path())jump('play');
   }
   function forget(){
@@ -138,7 +158,7 @@ export function connectArena(ui){
     if(code)useKey(code,null);
     clearTimeout(refreshId);
     pending?.abort();pending=null;
-    room=ticket=null;retry=0;restoring=false;d.confirm=d.ai=false;
+    room=ticket=null;retry=0;restoring=false;d.confirm=d.ai=d.qr=false;d.nic=0;
     document.body.classList.remove('online','arena-offline');
     jump('play');hide();ui.exit();
   }
@@ -173,6 +193,7 @@ export function connectArena(ui){
       ui.enter();
     }
     if(room.status==='lobby'){
+      if(room.seats.length>=4)d.qr=false;
       if(previous?.game)ui.reset();
       if(!previous||previous.game||root.open)draw();
       else ui.status(room);
@@ -252,10 +273,14 @@ export function connectArena(ui){
     message('复制好了，发给伙计就行。');
   }
   function dismiss(){
+    if(d.qr){d.qr=false;draw();return;}
     if(room&&!room.game){d.confirm=!d.confirm;draw();return;}
     hide();
   }
   root.addEventListener('cancel',e=>{e.preventDefault();if(!work)dismiss();});
+  root.addEventListener('change',e=>{
+    if(e.target.matches('[data-lan]')){d.nic=Number(e.target.value);draw();}
+  });
   root.addEventListener('click',e=>{
     const button=e.target.closest('button[data-lobby]');
     if(!button||button.disabled||work)return;
@@ -268,7 +293,8 @@ export function connectArena(ui){
         root.querySelectorAll('[data-lobby=hero]').forEach(b=>b.setAttribute('aria-pressed',b===button));
         return;
       case 'confirm':case 'cancel':d.confirm=action==='confirm';draw();return;
-      case 'copy':copy(link(room.code));return;
+      case 'scan':d.qr=true;draw();return;
+      case 'copy':copy(link(room,d.nic));return;
       case 'ai':copy(root.querySelector('#arena-prompt').value);return;
       default:request(action);
     }

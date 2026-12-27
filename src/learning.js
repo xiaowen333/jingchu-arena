@@ -1,4 +1,4 @@
-import {voiced} from './quiz-dub.js';
+import {recordedCards} from './quiz-dub.js';
 import {QUIZ, BOARD} from './data.js';
 import {THEMES,TOPIC,LESSONS,HEARING,topicCards,AT_STOP} from './curriculum.js';
 import {icon,sceneIcon} from './art.js';
@@ -31,10 +31,10 @@ function shuffle(data) {
 }
 const titleFor=key=>key==='voiced'?'武汉话听题局':key==='all'?'荆楚小测':key==='review'?'错题重温':
     THEMES[key]?.[0]||EXHIBITS.find(x=>x.key===key)?.name;
-export function beginStudy(key,observation) {
+export function beginStudy(key,observation,prefs) {
   const review=key==='review';
   const place=typeof key==='string'&&key.startsWith('stop-')&&key.slice(5);
-  const source=place?AT_STOP[place]:key==='voiced'?voiced:key==='all'?all:review?missed():THEMES[key]?topicCards(key):LESSONS[key];
+  const source=place?AT_STOP[place]:key==='voiced'?recordedCards(prefs):key==='all'?all:review?missed():THEMES[key]?topicCards(key):LESSONS[key];
   if(!source?.length) return null;
   const old=recent.get(key)||[];
   const weight=i=>(old.includes(i)?3:0)+(progress[i]===0?0:progress[i]===-1?1:2);
@@ -76,7 +76,8 @@ export function soundClue(q,prefs,answered=false){
     <p class="clue-copy" ${silent?'':'hidden'}>${cue.description}</p>
     </div>`;
 }
-export function schoolHTML(){
+export function schoolHTML(prefs){
+  const voiced=recordedCards(prefs);
   const total=mastered(all),wrong=missed().length;
   return ['荆楚文化问答',`<div class="study-banner">
     <div><b>已掌握 <strong>${total}</strong> / ${QUIZ.length} 题</b><p>一把 5 题 · 答完听故事</p></div>
@@ -85,7 +86,7 @@ export function schoolHTML(){
     <button class="hearing-entry" data-action="start-study" data-value="8">
       ${icon('volume')}<b>听声识荆楚</b><span>听音效猜风物</span><small>${mastered(LESSONS.hearing)}/${LESSONS.hearing.length}</small>${icon('next')}
     </button>
-    <button class="hearing-entry voiced-entry" data-action="start-study" data-value="voiced">${icon('mic')}<b>武汉话听题局</b><span>AI 试配 · 每把五题</span><small>${mastered(voiced)}/${voiced.length}</small>${icon('next')}</button>
+    <button class="hearing-entry voiced-entry" data-action="start-study" data-value="voiced">${icon('mic')}<b>武汉话听题局</b><span>${voiced.length?'配好音的题':'先调一哈声音'}</span><small>${mastered(voiced)}/${voiced.length}</small>${icon('next')}</button>
     <div class="study-title"><b>想答哪一门？</b>
       <button data-action="start-study" data-value="review" ${wrong?'':'disabled'}>${icon('restart')}错题重温 <strong>${wrong}</strong></button></div>
     <div class="theme-grid">${THEMES.slice(0,8).map(([name,hint],key)=>{

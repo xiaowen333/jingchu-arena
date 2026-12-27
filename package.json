@@ -23,12 +23,15 @@
     "test:arena": "node --test tests/arena*.test.mjs",
     "build:site": "node scripts/build.mjs --study && node scripts/worker.mjs",
     "dev": "node scripts/serve.mjs",
-    "test:online": "npm run build:study && python3 tests/arena.py"
+    "test:online": "npm run build:study && python3 tests/arena.py",
+    "lan": "node scripts/serve.mjs --lan",
+    "build:lan": "npm run build:study && node scripts/package-lan.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
   },
   "dependencies": {
+    "qrcode-generator": "2.0.4",
     "three": "0.180.0"
   },
   "engines": {

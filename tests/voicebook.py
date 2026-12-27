@@ -62,6 +62,13 @@ def studio_test(browser,url):
         use('prev');assert p.locator('[data-line]').input_value()==str(count-1)
         use('next');assert p.locator('[data-line]').input_value()=='0'
     tab(3);line(1);assert '一钟双音' in p.locator('.cue-script').inner_text()
+    assert '1092' in p.locator('.record-gaps').inner_text()
+    p.locator('.record-gaps button').click()
+    assert p.locator('.record-card button').count()==5
+    assert '待录' in p.locator('.record-card button[aria-pressed=true]').inner_text()
+    for i in [0,2,3,1,4]:
+        p.locator('.record-card button').nth(i).click()
+        assert p.locator('.record-card button').nth(i).get_attribute('aria-pressed')=='true'
     for w,h in [(320,568),(390,844),(568,320),(667,375),(1366,768)]:
         p.set_viewport_size(dict(width=w,height=h))
         assert p.locator('.dialog-body').evaluate('e=>e.clientWidth+1>=e.scrollWidth')

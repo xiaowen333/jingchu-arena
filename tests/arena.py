@@ -106,6 +106,12 @@ def multiplayer(browser,url,ai):
     capture(a,'open')
     code=enter(a,'武昌拐子')
     assert a.locator('[data-lobby=start]').is_disabled()
+    lobby(a,'scan')
+    assert a.locator('.invite-text').get_attribute('href')==url+'#join/'+code
+    assert a.locator('.arena-qr svg path').count()
+    capture(a,'scan')
+    if SHOTS:a.locator('.arena-qr').screenshot(path=Path(SHOTS)/'qr.png')
+    lobby(a,'close')
     a.locator('details.arena-mcp summary').click()
     prompt=a.locator('#arena-prompt').input_value()
     assert code in prompt and 'arena_join' in prompt and 'ticket' not in prompt
@@ -191,11 +197,56 @@ def multiplayer(browser,url,ai):
     a.close();b.close()
 
 
+def quiz_dubbing(browser,url,online):
+    # Identify actual MP3 bytes decoded by the browser, not DOM labels.
+    issues=[]
+    p=page(browser,issues,390,844)
+    requested=[]
+    p.on('request',lambda req: requested.append(req.url) if '/audio/c' in req.url else None)
+    p.add_init_script("Object.defineProperty(window,'speechSynthesis',{get:()=>{throw Error('Unexpected system voice')}})")
+    p.goto(url+'#play')
+    if not online:p.context.set_offline(True)
+    p.locator('[data-action=speech]:visible').first.click()
+    assert not requested
+    p.locator('#modal [data-action=start-study][data-value=voiced]').click()
+    p.wait_for_function("dubEvents.some(e=>/^c[0-9]+$/.test(e.id))")
+    get_events="dubEvents.filter(e=>/^c[0-9]+$/.test(e.id))"
+    head=p.evaluate(get_events)[0]
+    assert head['offset']==0 and head['slot']==-1
+    q=head['id']
+    assert len(requested)==int(online) and (not online or requested[0].endswith('/audio/'+q+'.mp3'))
+    order=p.locator('.answer-option strong').all_inner_texts()
+    data=json.loads(__import__('subprocess').check_output(['node','--input-type=module','-e',
+        'import {QUIZ} from "./src/data.js";console.log(JSON.stringify(QUIZ))'],cwd=ROOT))
+    row=data[int(q[1:])]
+    assert p.locator('.question').inner_text()==row[0]
+    cuts=json.loads((ROOT/'assets/quiz/times.json').read_text())[q]
+    p.wait_for_function(get_events+".length===2",timeout=22000)
+    capture(p,'read-'+str(online))
+    p.wait_for_function(get_events+".length===4",timeout=22000)
+    takes=p.evaluate(get_events)
+    assert [e['slot'] for e in takes]==[-1,0,1,2]
+    for e,idx in zip(takes,[0]+[row.index(o) for o in order]):
+        assert e['id']==q and [e['offset'],e['length']]==cuts[idx],(e,idx,q)
+    p.locator('.answer-option').nth(order.index(row[1])).click()
+    p.wait_for_function(get_events+".length===5")
+    last=p.evaluate(get_events)[-1]
+    assert last['id']==q and [last['offset'],last['length']]==cuts[4]
+    p.locator('#modal [data-action=listen]').click()
+    assert p.evaluate(get_events)[-1]['aborted']
+    assert not issues and p.evaluate('peakSpeakers')==1,issues
+    p.close()
+    print('Wuhan question + shuffled options + explanation verified by decoded MP3 and offsets, live =',online,flush=True)
+
+
 if __name__=='__main__':
     executable=os.getenv('CHROMIUM_PATH') or shutil.which('chromium') or shutil.which('google-chrome')
     with service() as host,sync_playwright() as pw,agent(host) as ai:
         browser=pw.chromium.launch(executable_path=executable,headless=True)
         try:
             multiplayer(browser,host,ai)
+            quiz_dubbing(browser,host,True)
+            from browser import local_server
+            with local_server() as url:quiz_dubbing(browser,url,False)
         finally:
             browser.close()

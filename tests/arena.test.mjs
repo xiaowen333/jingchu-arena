@@ -151,3 +151,99 @@ test('MCP discovery, tool errors, origin checks and bound agent isolation',async
   assert.equal((await post({jsonrpc:'2.0',method:'notifications/initialized'})).status,202);
   assert.equal((await post('x'.repeat(18000))).status,413);
 });
+
+test('rematch keeps the transferred host on their own seat even after earlier seats leave',async t=>{
+  const {call,start,store,code}=await fixture(t,4);
+  const live=await start();
+  await call(0,'leave',live);
+  const r=await store.get(code);
+  r.game.phase='done';r.due=null;
+  await store.change(r,r.revision);
+  const done=await call(1,'view');
+  assert.ok(done.controls.includes('rematch'));
+  const lobby=await call(1,'rematch',done);
+  assert.equal(lobby.host,0);
+  assert.equal(lobby.you,lobby.host);
+  assert.equal(lobby.seats[lobby.you].name,live.seats[1].name);
+  assert.ok(lobby.seats[lobby.you].agent);
+  assert.equal(lobby.seats.length,3);
+});
+
+test('maximum term with MCP and a real listening deck finishes using legal moves only',async t=>{
+  const store=openStore(':memory:');t.after(()=>store.close());
+  let now=1000;
+  const req=createService(store,{clock:()=>now,stories});
+  // Both agents must answer from the same public representation that a
+  // deployed plugin sees. No tickets or knowledge of the correct order.
+  const first=await req({op:'create',size:44,limit:100,initial:12000},{agent:true,subject:'p0'});
+  const send=(i,op,s,move)=>req({op,code:first.code,revision:op==='view'?undefined:s?.revision,move},
+    {agent:true,subject:'p'+i});
+  let s=await send(1,'join');
+  s=await send(1,'ready',s);
+  s=await send(0,'start',s);
+  let visits=0,rolls=0,changes=0;
+  while(s.status!=='done'&&++changes<3000){
+    const turn=s.game.turn;
+    if(turn!==s.you)s=await send(turn,'view');
+    assert.equal(s.you,turn);
+    assert.equal(s.ticket,undefined);
+    if(!s.legal.length){now=s.due;s=await send(turn,'view');continue;}
+    let move=s.legal[0].id;
+    if(s.game.phase==='ready'){
+      if(!rolls)move='fixed:1';
+      rolls++;
+    }
+    if(s.game.phase==='choose'){
+      if(s.game.decision==='visit'){
+        visits++;
+        if(visits===1)assert.ok(s.prompt.transcript&&s.prompt.source);
+      }
+      if(s.legal.some(o=>o.id==='choose:skip')&&s.game.decision!=='visit')move='choose:skip';
+      if(s.prompt?.options)assert.equal(s.prompt.answer,undefined);
+    }
+    const g=s.game;
+    s=await send(turn,'play',s,move);
+    if(g.phase==='dice'){
+      const distance=g.dice.reduce((sum,v)=>sum+v,0);
+      assert.equal(s.trip.total,distance);
+      assert.equal(s.game.players[turn].pos,(g.players[turn].pos+distance)%44);
+    }
+  }
+  assert.ok(visits>20);
+  assert.equal(rolls,200);
+  assert.equal(s.game.round,100);
+  assert.equal(s.ranking.length,2);
+});
+
+test('live game and MCP seats survive SQLite close and a fresh process connection',async t=>{
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const dir=mkdtempSync(join(tmpdir(),'jingchu-test-')),path=join(dir,'save.sqlite');
+  const api=async(input,agent=false)=>{
+    const db=openStore(path);
+    try{return await createService(db,{stories})(input,{agent});}
+    finally{db.close();}
+  };
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const {code,ticket}=await api({op:'create'});
+  const b=await api({op:'join',code},true);
+  const next=await api({op:'ready',code,ticket:b.ticket,revision:b.revision},true);
+  const playing=await api({op:'start',code,ticket,revision:next.revision});
+  const roll=await api({op:'play',move:'fixed:5',revision:playing.revision,code,ticket});
+  const view=await api({op:'view',code,ticket:b.ticket},true);
+  assert.deepEqual(roll.game.dice,view.game.dice);
+  assert.equal(roll.revision,view.revision);
+  assert.equal(view.you,1);
+});
+
+test('a LAN invitation is offered only to the local browser and uses private addresses',async()=>{
+  const {addresses,shareWithLocalBrowser}=await import('../scripts/lan.mjs');
+  const make=address=>({address,family:'IPv4',internal:false});
+  const addrs=addresses(1234,{wifi:['10.0.0.4','192.168.2.3','203.0.113.7','127.0.0.1','10.0.0.4'].map(make)});
+  assert.deepEqual(addrs,['http://192.168.2.3:1234','http://10.0.0.4:1234']);
+  const local={socket:{remoteAddress:'127.0.0.1'},headers:{host:'localhost:1234','sec-fetch-site':'same-origin'}};
+  assert.ok(shareWithLocalBrowser(local));
+  assert.equal(shareWithLocalBrowser({...local,socket:{remoteAddress:'192.168.2.7'}}),false);
+  assert.equal(shareWithLocalBrowser({...local,headers:{...local.headers,host:'local.invalid'}}),false);
+});

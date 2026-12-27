@@ -402,7 +402,7 @@ def standalone_smoke(browser):
     page.locator('.roll-preview .die-face').wait_for()
     page.locator('[data-action=advance]').click()
     page.locator('dialog[open].type-choice').wait_for()
-    assert page.locator('dialog #dlg-title').inner_text() in ['沿途问答','荆楚机遇']
+    assert page.locator('dialog #dlg-title').inner_text() in ['到站问一哈','听武汉人讲','荆楚机遇']
     assert not errors,errors
     assert not requests,requests
     context.close()

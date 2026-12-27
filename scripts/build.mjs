@@ -4,12 +4,13 @@ const inline=async(path,loader={})=>(await build({
   entryPoints:[path],minify:true,write:false,bundle:true,target:['es2020','safari15'],loader,
   charset:'utf8',legalComments:'none'
 })).outputFiles[0].text;
-const [html,css,js,license,three]=await Promise.all([
+const [html,css,js,license,three,qr]=await Promise.all([
   readFile('src/index.html','utf8'),
   inline('src/styles.css',{'.webp':'dataurl','.woff':'dataurl'}),
   inline('src/app.js',{'.mp3':'dataurl'}),
   readFile('assets/OFL.txt','utf8'),
-  readFile('assets/THREE-LICENSE.txt','utf8')
+  readFile('assets/THREE-LICENSE.txt','utf8'),
+  readFile('assets/QR-LICENSE.txt','utf8')
 ]);
 // Keep the CC BY-NC-SA learning collection out of the standalone original.
 async function oralCollection(web=false){
@@ -53,7 +54,7 @@ const pack=study?await oralCollection():'';
 const content=html.replace('<!-- oral collection -->',()=>pack)
   .replace('/* stylesheet */',()=>css)
   .replace('/* app */',()=>js.replace(/<\/script/gi,'<\\/script'))
-  .replace('</head>',()=>'<!-- Ma Shan Zheng (subset)\n'+(license+'\nThree.js\n'+three).split('--').join('—')+'-->\n</head>');
+  .replace('</head>',()=>'<!-- Ma Shan Zheng (subset)\n'+(license+'\nThree.js\n' +three+'\n'+qr).split('--').join('—')+'-->\n</head>');
 await mkdir('public',{recursive:true});
 // The live game streams one card at a time. The standalone file also works
 // from file://, with no server, browser voice, tracking or remote request.
@@ -83,7 +84,7 @@ const oral=study?await oralCollection(true):'';
 const live=html.replace('<!-- oral collection -->',()=>oral)
   .replace('<style>/* stylesheet */</style>','<link rel="stylesheet" href="'+pathFor('.css')+'">')
   .replace('<script>/* app */</script>','<script src="'+pathFor('.js')+'"></script>')
-  .replace('</head>',()=>'<!-- '+(license+'\n'+three).split('--').join('—')+'-->\n</head>');
+  .replace('</head>',()=>'<!-- '+(license+'\n' +three+'\n'+qr).split('--').join('—')+'-->\n</head>');
 await writeFile('public/live.html',live);
 await writeFile('public/manifest.json',JSON.stringify({
   files:Object.keys(built.metafile.outputs).map(p=>p.slice(7)).concat(Object.keys(tracks).map(n=>'audio/'+n+'.mp3'),

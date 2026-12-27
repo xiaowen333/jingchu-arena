@@ -7,10 +7,13 @@ import {fileURLToPath} from 'node:url';
 import {createService,archive} from '../arena/service.js';
 import {openStore} from '../arena/sqlite.mjs';
 import {handle} from '../arena/http.js';
+import {addresses,shareWithLocalBrowser} from './lan.mjs';
+let links=[];
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const out=resolve(root,'public');
-const published=new Set(JSON.parse(await readFile(resolve(out,'manifest.json'),'utf8')).files);
+const manifest=async()=>new Set(JSON.parse(await readFile(resolve(out,'manifest.json'),'utf8')).files);
+let published=await manifest();
 const store=openStore(process.env.JINGCHU_DB||resolve(root,'.var/jingchu.sqlite'));
 const stories=existsSync(resolve(out,'study.flag'))?
   archive(JSON.parse(await readFile(resolve(root,'study/phonemica/long/stories.json'),'utf8'))):null;
@@ -39,11 +42,18 @@ async function handler(req,res){
   if(path.startsWith('/api/')||path==='/mcp'){
     const request=new Request('http://localhost'+path,{method:req.method,headers:req.headers,
       ...(['GET','HEAD'].includes(req.method)?{}:{body:Readable.toWeb(req),duplex:'half'})});
-    const response=await handle(request,service,{host:req.headers.host,previewHost:process.env.CODEX_PREVIEW_HOST,limit:enter=>throttle(req.socket.remoteAddress,enter)});
+    const local=path==='/api/arena'&&links.length&&shareWithLocalBrowser(req);
+    const play=local?async input=>{
+      const reply=await service(input);
+      if(reply.status==='lobby')reply.lan=links;
+      return reply;
+    }:service;
+    const response=await handle(request,play,{host:req.headers.host,previewHost:process.env.CODEX_PREVIEW_HOST,limit:enter=>throttle(req.socket.remoteAddress,enter)});
     res.writeHead(response.status,Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));return;
   }
   const front=['/','/index.html','/download'].includes(path);
+  if(front)published=await manifest();
   if(!['GET','HEAD'].includes(req.method)||(!front&&!published.has(path.slice(1)))) {
     res.writeHead(404);res.end('Not Found');return;
   }
@@ -75,5 +85,14 @@ const server=createServer((req,res)=>handler(req,res).catch(e=>{
 }));
 server.requestTimeout=15000;
 server.headersTimeout=10000;
-server.listen(port,process.env.HOST||'0.0.0.0',()=>console.log('荆楚大亨 listening on port '+server.address().port));
+server.listen(port,process.env.HOST||'0.0.0.0',()=>{
+  const {address,port:actual}=server.address();
+  console.log('荆楚大亨 listening on port '+actual);
+  console.log('本机打开 http://127.0.0.1:'+actual+'/#arena');
+  if(address==='0.0.0.0'&&process.argv.includes('--lan')){
+    links=addresses(actual);
+    for(const origin of links)console.log('同一 Wi-Fi 的伙计打开 '+origin+'/#arena');
+    console.log('窗口留到散桌再关。按 Ctrl+C 可以关掉服务。');
+  }
+});
 for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(()=>store.close()));

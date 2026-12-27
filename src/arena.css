@@ -99,14 +99,16 @@ body:has(#arena[open]){overflow:hidden}
   .arena-invite strong{font-size:1.56em}
 }
 @media(max-width:600px){
-  #tools{gap:1.15cqw}
+  #tools{gap:.98cqw}
   #tools .tool,#tools .tool[data-action=rules],#tools .chart-switch{font-size:3.45cqw;width:2.26em;height:2.38em;padding:0}
-  .top .logo{width:23.5cqw}
+  body:not(.online) .top .logo{width:21.5cqw}
   .top .seal{display:none}
-  .top .counter{font-size:3.86cqw}
+  body:not(.online) .top .counter{font-size:3.31cqw;gap:.075em}
+  body.online .top .counter{font-size:3.69cqw}
   .online .round-wrap{gap:1px}
   #room-status{font-size:2.46cqw}
-  .online .top .logo{width:21.5cqw}
+  body.online .top .logo{width:23cqw}
+  body.world .board .scene-pick{padding-inline:.52em;white-space:nowrap;max-width:24cqw}
 }
 @media(max-width:375px){
   .arena-pane{padding:.97em}
@@ -120,4 +122,15 @@ body:has(#arena[open]){overflow:hidden}
 @media(max-height:540px) and (max-width:740px){
   .arena-art{display:none}
   .arena-pane{max-height:89svh}
+}
+.invite-operations{display:flex;align-items:center;gap:.48em}
+.arena-invite .invite-operations button:first-child{color:#fff3d0;background:#27665d;border:1px solid #cbe9c488}
+.arena-qr{margin:1.1em auto .9em;width:min(232px,95%,35svh);padding:.32em;background:white;border:1px solid #d3b469;border-radius:18px;box-shadow:0 3px 12px #7b48131f}
+.arena-qr svg{display:block;width:100%;height:auto;shape-rendering:crispEdges}
+.invite-text{display:block;user-select:all;color:#125b53;text-decoration:none;font:600 .85em/1.4 monospace;overflow-wrap:anywhere;margin:.8em 0}
+@media(max-width:425px){
+  .arena-invite{padding:.78em .68em}
+  .arena-invite .invite-operations{gap:.36em}
+  .arena-invite button{padding:.66em .6em;font-size:.88em}
+  .arena-invite strong{font-size:1.38em;letter-spacing:.055em}
 }

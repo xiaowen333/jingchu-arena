@@ -201,7 +201,8 @@ svg{vertical-align:middle;display:inline-block}
 .log-dot{display:inline-block;width:.49em;height:.49em;flex:none;align-self:flex-start;border-radius:50%;margin-top:.57em;background:var(--pc)}
 @media (hover:hover){
   .cell:hover{filter:brightness(1.045);transform:translateY(-.27cqh);z-index:3;box-shadow:0 .35cqh #c38e49,0 0 0 .2cqw #ffcf66,0 .6cqw 1cqw #15221854}
-  .tool:hover,.card:hover{filter:brightness(1.05);transform:translateY(-2px);box-shadow:0 3px 6px #76422333}
+  .tool:hover,.card:hover{filter:brightness(1.05);box-shadow:0 3px 6px #76422333}
+  .card:hover{transform:translateY(-2px)}
   .roll:hover{filter:brightness(1.085);transform:translateY(-.17cqw) scale(1.025)}
   .roll:hover .die-icon{transform:rotate(-16deg)}
   .player:not(.selected):hover{background:#f3e6c6a3}
@@ -1122,7 +1123,7 @@ body.reduce .scenery .petals{display:none}
 .study-meter .here{background:#e49b34}
 .study-category{margin-top:.84em;font-size:.94em}
 .study-category b{margin-left:auto;color:#805d37}
-.study-category span{background:#e3ebd6;padding:.29em .77em;font-weight:700;border-radius:2em}
+.study-category>span{background:#e3ebd6;padding:.29em .77em;font-weight:700;border-radius:2em}
 .view-study .question{margin:.66em 0 1.06em;text-align:left}
 .explain{background:#f4ecd2;border-radius:.85em;border:1px solid #e6c997;padding:.8em 1em;margin-top:1.07em;font-size:.977em}
 .explain.hit b,.study-summary .hit .icon{color:#14644c}
@@ -1338,7 +1339,7 @@ body:has(.modal[open]) .scenery :is(.water,.petals i){animation-play-state:pause
   .kind-quiz .feature h3{font-size:.995em}
   .kind-quiz .feature{padding:0}
   .kind-quiz .read-aloud .icon{display:none}
-  .view-study .study-category span{padding:.22em .5em}
+  .view-study .study-category>span{padding:.22em .5em}
 }
 @media (max-height:620px) and (max-width:355px){
   .kind-visit .dialog-body,.kind-quiz .dialog-body{padding:.82em .89em .92em}
@@ -1754,3 +1755,10 @@ button.read-aloud.add-voice{color:#8d5120;background:#fff4d9}
   .studio .studio-tabs small{font-size:.72em}
   .hearing-entry.voiced-entry>span{display:none}
 }
+.record-card{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.36em;margin-top:.92em}
+.cue-script .record-card button{display:grid;gap:.16em;font-size:.86em;padding:.52em .05em;border-radius:.67em;white-space:nowrap}
+.record-card small{font-size:.88em;font-weight:400}
+.record-gaps{display:flex;gap:.25em;align-items:center;justify-content:space-between;margin-top:.92em;padding-top:.7em;border-top:1px dashed #c6ad7a;font-size:.9em;color:#684924}
+.cue-script .record-gaps button{min-height:2.36em;padding:.44em .58em;background:#f6e2b9;color:#703c18;gap:.1em;border-color:transparent}
+.cue-script .record-gaps button .icon{width:1.06em;height:1.06em}
+@media(max-width:380px){.record-gaps{font-size:.82em}.record-card{gap:.2em}}

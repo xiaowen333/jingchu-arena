@@ -1,7 +1,7 @@
 // This dialog is the only part of the game with a microphone control.
 // Closing it releases the stream and discards unconfirmed takes.
 import {icon,sceneIcon,esc} from './art.js';
-import {take} from './quiz-dub.js';
+import {take,gaps,cardKeys} from './quiz-dub.js';
 import {studioGroups as cueGroups,recordingIds as validCues,recordingsReady} from './guide.js';
 import {MAX_SECONDS,getClip,clipCount,clipDuration,commitClips,decodeClip,exportPack,importPack} from './recordings.js';
 import {playRecording,playDub} from './sound.js';
@@ -31,8 +31,30 @@ function downloadPack(){
 export function mountVoicebook(dialog,prefs,wanted){
   const panel=dialog.querySelector('.studio');
   let tab=0,index=0,phase='opening',notice='',pending,stopPlayback,sample=false;
-  if(Number.isInteger(wanted)&&wanted>=0&&wanted<1500){
-    tab=wanted%5===4?9:7;index=Math.floor(wanted/5);
+  function goToLine(line){
+    if(!Number.isInteger(line)||line<0||line>=cardKeys.length*5)return;
+    const slot=line%5,q=Math.floor(line/5);
+    tab=slot===4?9:slot>0?8:7;
+    index=tab===8?q*3+slot-1:q;
+  }
+  goToLine(wanted);
+  function cardControls(id,disabled){
+    const match=/^card(\d+)_([0-4])$/.exec(id);
+    const q=match?Number(match[1]):-1,current=match?5*q+Number(match[2]):-1;
+    const missing=gaps();
+    const next=missing.find(x=>x>current)??missing[0];
+    const buttons=q<0?'':`<section class="record-card">
+      ${cardKeys[q].map((key,i)=>{
+        const label=['题干','选项一','选项二','选项三','讲解'][i];
+        const title=getClip(key)?'自录':take(key)?'内置':'待录';
+        return `<button data-voice="jump" data-n="${5*q+i}" ${disabled}
+          aria-pressed="${key===id}" title="${label} · ${title}">${label}<small>${title}</small></button>`;
+      }).join('')}
+    </section>`;
+    return buttons+`<section class="record-gaps">
+      <span>${q<0?'文化题库':'第 '+(q+1)+' 题'} · ${missing.length?'还差 '+missing.length+' 句':'已经录齐了'}</span>
+      ${missing.length?`<button data-voice="jump" data-n="${next}" ${disabled}>下一句待录 ${icon('next')}</button>`:''}
+    </section>`;
   }
   let recorder,microphone,epoch=0,timer,closed=false;
   const cue=()=>cueGroups[tab][1][index];
@@ -75,6 +97,7 @@ export function mountVoicebook(dialog,prefs,wanted){
       <div class="cue-script">
         <div>${c.place?sceneIcon(c.place):icon(tab===1?'die':'mic')}${builtIn?`<button data-voice="sample" aria-pressed="${!!(sample&&stopPlayback)}" ${busy||prefs.muted?'disabled':''}>${icon(sample?'stop':'volume')}${sample?'停止':'听内置配音'}</button>`:'<small>等你来配音</small>'}<small>${index+1} / ${list.length}</small></div>
         <p>“${esc(c.text)}”</p>
+        ${cardControls(c.id,disabled)}
       </div>
       ${hasClip?`<div class="clip-inspect">
         <span>${phase==='preview'?'新录音':'已保存'} · ${clipDuration(audio)} 秒</span>${waveform(audio)}
@@ -189,6 +212,7 @@ export function mountVoicebook(dialog,prefs,wanted){
     const n=cueGroups[tab][1].length;
     switch(name){
       case 'tab':tab=Number(btn.dataset.n);index=0;paint();break;
+      case 'jump':goToLine(Number(btn.dataset.n));paint();break;
       case 'prev':case 'next':index=(index+n+(name==='next'?1:-1))%n;paint();break;
       case 'pick':panel.querySelector('[data-audio]').click();break;
       case 'record':capture();break;

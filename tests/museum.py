@@ -168,7 +168,8 @@ def play_objects(browser,url,soft):
     before=count('drum');p.wait_for_timeout(1100);assert count('drum')==before
     assert '秭归龙舟' in p.locator('#dlg-title').inner_text()
     assert '展品观察题' in p.locator('.study-category').inner_text()
-    assert '鼓手' in p.locator('.question').inner_text()
+    assert '龙舟前头敲鼓的' in p.locator('.question').inner_text()
+    assert '给桨手统一节奏' in p.locator('.choices').inner_text()
     click(p,'back');assert '秭归龙舟' in p.locator('.exhibit-info h3').inner_text()
     click(p,'close')
     assert original==game(p)
