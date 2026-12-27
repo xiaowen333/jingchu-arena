@@ -16,7 +16,7 @@ import {listenButton,soundPanel} from './guide.js';
 
 const btn=(action,value,label,cl='primary',disable=false,extra='')=>
   `<button class="btn ${cl}" data-action="${action}" data-value="${value}" ${disable?'disabled':''} ${extra}>${label}</button>`;
-const ok=(label='知道了')=>btn('close','',label);
+const ok=(label='晓得了')=>btn('close','',label);
 const row=(...args)=>`<div class="actions">${args.join('')}</div>`;
 const go=(v,label,cls='primary',disabled=false)=>btn('choose',v,label,cls,disabled);
 function who(s,pid=s.turn) {
@@ -30,7 +30,7 @@ function who(s,pid=s.turn) {
   const stamp=s.stamp && s.phase==='choose'?`<button data-action="entry" data-value="${s.stamp.id}" class="stamp-won">${icon('star')}点亮「${ALBUM[s.stamp.id].name}」· ${current(s).stamps.length}/16　+${coins(s.stamp.prize)} ${icon('next')}</button>`:'';
   return `<div class="who">${avatar(s.players[pid].character)}${coloredName(s,pid)}<span class="vertical-rule"></span>${coins(s.players[pid].cash)}${receipt}${stamp}</div>`;
 }
-const canPlay=s=>s.phase==='ready'&&!current(s).bot;
+const canPlay=s=>s.phase==='ready'&&!current(s).bot&&(!s.network||s.network.mine);
 const isPlace=b=>b.type==='place';
 const title=b=>isPlace(b)?`<span class="line-name" style="--lc:${LINES[b.line].color}">${LINES[b.line].name}</span>`:'';
 function location(b,hint=true) {
@@ -75,9 +75,9 @@ function hearingVisit(s,b,o,prefs){
     // bundling or reading in any third-party transcript from the save.
     const content=card?`<p class="caption">${esc(card.quiz.q)}</p><h3>${esc(card.quiz.options[card.quiz.answer])}</h3><p>${esc(card.note)}</p>`:
         '<p class="caption">已完成武汉乡音学习版的听力题。</p>';
-    return [o.right?'答对了！':'一起看答案',`<div class="answer-story">
+    return [o.right?'答对咧！':'来看一哈答案',`<div class="answer-story">
       <div class="visit-name">${sceneIcon(b)}<strong>${b.name}</strong>${o.prize?`<b>+ ${coins(o.prize)}</b>`:''}</div>
-      ${content}</div>`+row(visit?visitExhibit(b):'',go('ok',visit?'继续到访'+icon('next'):'收下金币'))];
+      ${content}</div>`+row(visit?visitExhibit(b):'',go('ok',visit?'接到逛'+icon('next'):'把钱收好'))];
   }
   const {q,options,answer}=card.quiz;
   const list=[answer,...[0,1,2].filter(n=>n!==answer)];
@@ -88,7 +88,7 @@ function hearingVisit(s,b,o,prefs){
     <p class="question">${esc(q)}</p><div class="tale-player">
     <details ${prefs.muted?'open':''}><summary>看原文</summary><p>${transcript}</p></details></div>
     <div class="choices">${o.order.map((index,i)=>go(i,`<i>${'甲乙丙'[i]}</i><strong>${esc(options[list[index]])}</strong>${icon('next')}`,'answer-option')).join('')}</div>
-    <div class="pass-visit"><button data-action="choose" data-value="text">换成文化题</button>${visit?`<button data-action="choose" data-value="skip">跳过此题${icon('next')}</button>`:'<span>先听原声，再选答案</span>'}</div>
+    <div class="pass-visit"><button data-action="choose" data-value="text">换道文化题</button>${visit?`<button data-action="choose" data-value="skip">这题先过${icon('next')}</button>`:'<span>先听一哈，再选答案</span>'}</div>
     </div>`];
 }
 function demand(s,read,prefs) {
@@ -99,62 +99,62 @@ function demand(s,read,prefs) {
     case 'buy': {
       const along=lineCount(s,id,s.turn), extra=[0,25,50,100][along];
       const projected=Math.round(b.price*.35*(1+extra/100));
-      return ['购置地盘',who(s)+location(b)+
+      return ['买下来啵？',who(s)+location(b)+
         facts(fact('地价',coins(b.price)),fact('每次收租',coins(projected)),fact('买后余额',coins(p.cash-b.price)))+
-        (extra?msg('凑齐同线 '+(along+1)+' 处，整条线路的租金加成变为 '+extra+'%。','success'):'')+
-        row(go('skip','暂不购买','soft'),go('buy',icon('home')+'买下地盘'))];
+        (extra?msg('同一条线凑齐 '+(along+1)+' 处，这条线的租金多收 '+extra+'%。','success'):'')+
+        row(go('skip','这回算了','soft'),go('buy',icon('home')+'买下来'))];
     }
     case 'rent': {
       const can=p.items[1]>0;
-      return ['支付租金',who(s)+location(b,false)+
-        msg(`这里是 ${coloredName(s,o.to)} 的 ${s.land[id].level} 级地盘。`)+
+      return ['来交租咧',who(s)+location(b,false)+
+        msg(`这块是 ${coloredName(s,o.to)} 的 ${s.land[id].level} 级地盘。`)+
         facts(fact('应付租金',coins(o.due)),fact('免租牌',p.items[1]+' 张'))+
-        (p.cash<o.due?msg('现金不足会自动转让地盘补款，仍不足则出局。','warning'):'')+
+        (p.cash<o.due?msg('钱不够就自动转让地盘，凑不齐就出局咧。','warning'):'')+
         row(go('pay','支付 '+o.due+' 金币',can?'soft':'primary'),can?go('use',icon('cards')+'用免租牌'):'')];
     }
     case 'visit': {
       const q=QUIZ[o.q];
-      return ['沿途问答',who(s)+`<div class="visit-name">${sceneIcon(b)}
+      return ['到站问一哈',who(s)+`<div class="visit-name">${sceneIcon(b)}
         <div><strong>${b.name}</strong><small>${THEMES[TOPIC[o.q]][0]} · 答对奖 ${coins(80)}</small></div>${visitExhibit(b,true)}</div>
         <div class="spoken-question"><p class="question">${q[0]}</p>${read}</div>${soundClue(o.q,prefs)}<div class="choices">${o.order.map((index,i)=>
           go(i,`<i>${'甲乙丙'[i]}</i><strong>${q[index+1]}</strong>${icon('next')}`,'answer-option')).join('')}</div>
-        <div class="pass-visit"><button data-action="settings">调整出题频率</button><button data-action="choose" data-value="skip">跳过此题${icon('next')}</button></div>`];
+        <div class="pass-visit">${s.network?'<span>答对有奖咧</span>':'<button data-action="settings">调一哈出题次数</button>'}<button data-action="choose" data-value="skip">这题先过${icon('next')}</button></div>`];
     }
     case 'story': {
       const q=QUIZ[o.q];
-      return [o.right?'答对了！':'一起看答案',`<div class="answer-story">
+      return [o.right?'答对咧！':'来看一哈答案',`<div class="answer-story">
         <div class="visit-name">${sceneIcon(b)}<strong>${b.name}</strong>${o.right?`<b>+ ${coins(o.prize)}</b>`:''}</div>
         <p class="caption">${q[0]}</p><h3>${q[1]} ${read}</h3><p>${q[4]}</p></div>${phraseClue(o.q,prefs,true)}`+
-        row(visitExhibit(b),go('ok','继续到访'+icon('next')))];
+        row(visitExhibit(b),go('ok','接到逛'+icon('next')))];
     }
     case 'quiz': {
       const q=QUIZ[o.q];
-      return ['湖北有奖问答',who(s)+`<div class="feature compact">${item(b.item)}<h3>${b.name}摊的考题</h3>${read}</div>
+      return ['答题赢金币',who(s)+`<div class="feature compact">${item(b.item)}<h3>${b.name}摊的考题</h3>${read}</div>
         <div class="stall-question"><p class="question">${q[0]}</p>${soundClue(o.q,prefs)}</div><div class="choices">${o.order.map((index,i)=>
           go(i,`<i>${'甲乙丙'[i]}</i><strong>${q[index+1]}</strong>${icon('next')}`,'answer-option')).join('')}</div>`+
-        msg('答对赚 300 金币，答错也能领 60 金币。')];
+        msg('答对赚 300 金币，冇答对也有 60 金币。')];
     }
     case 'answer': {
       const q=QUIZ[o.q];
-      return [o.right?'答对啦，蛮扎实！':'差一点答对了！',
+      return [o.right?'答对啦，蛮扎实！':'哎呀，差一口气！',
         `<div class="feature">${item(b.item)}<p class="caption">${q[0]}</p><h3>正确答案是「${q[1]}」${read}</h3><p>${q[4]}</p>${phraseClue(o.q,prefs,true)}
-        <strong class="reward">+ ${coins(o.prize)}</strong></div>`+row(go('ok','收下金币'))];
+        <strong class="reward">+ ${coins(o.prize)}</strong></div>`+row(go('ok','把钱收好'))];
     }
     case 'event': {
       const e=EVENTS[o.e];
       return ['荆楚机遇',who(s)+`<div class="feature">${item(b.item)}<h3>${e.title}</h3><p>${e.text}</p>
         <strong class="reward ${e.value<0?'loss':''}">${eventEffect(s,e)}</strong></div>`+
-        (e.value<0&&p.cash<-e.value?msg('现金不足会自动转让地盘补款，仍不足则出局。','warning'):'')+
+        (e.value<0&&p.cash<-e.value?msg('钱不够就自动转让地盘，凑不齐就出局咧。','warning'):'')+
         row(go('ok',e.type==='walk'?'出发':'好嘞'))];
     }
     case 'rail': {
-      return ['搭乘高铁',who(s)+`<div class="feature compact">${item(4)}<h3>下一站，去哪儿？</h3></div>`+
-        msg(`车票 ${coins(TICKET)}，直达所选地点并触发该格事件。高铁不领起点奖励。`)+
+      return ['搭乘高铁',who(s)+`<div class="feature compact">${item(4)}<h3>下一站，克哪块？</h3></div>`+
+        msg(`车票 ${coins(TICKET)}，选好就坐到那一站。高铁不领起点钱咧。`)+
         `<div class="choices">${o.options.map(n=>listPlace(s,n,'choose',n,'',p.cash<TICKET)).join('')}</div>`+
-        row(go('skip','留在本站，领取 80 金币','soft'))];
+        row(go('skip','歇一哈，领 80 金币','soft'))];
     }
     case 'gift':
-      return ['锦囊铺',who(s)+`<div class="feature compact">${item(7)}<h3>见面有礼，任选一件带走</h3></div>`+
+      return ['锦囊铺',who(s)+`<div class="feature compact">${item(7)}<h3>见面礼，挑一样拿走撒</h3></div>`+
         compactItems(s,'choose',s.turn)+msg('如意骰能指定步数，免租牌能免一次租金，双骰卡能同时掷两颗骰子。每种最多持有 3 件。')];
   }
 }
@@ -186,7 +186,7 @@ function plotDialog(s,id,prefs) {
     html+=facts(...[1,2,3].map(n=>fact(n+' 级租金',coins(rent(s,id,n)),n===level?'chosen':'')));
     html+=lineInfo(s,id,pid)+msg(site&&bonus(s,id,pid)?'租金已含线路加成 +'+bonus(s,id,pid)+'%。':'同一线路拥有 2、3、4 处地盘，租金分别增加 25%、50%、100%。');
     if(itIsMine&&canPlay(s)) {
-      if(canUpgrade(s,id)) html+=row(btn('upgrade',id,icon('upgrade')+'花 '+cost(s,id)+' 金币升至 '+(level+1)+' 级'));
+      if(canUpgrade(s,id)&&canPlay(s)) html+=row(btn('upgrade',id,icon('upgrade')+'花 '+cost(s,id)+' 金币升至 '+(level+1)+' 级'));
       else html+=msg(level===3?'已达最高等级。':s.built?'本回合已经升级过地盘。':'升级需要 '+cost(s,id)+' 金币，余额不足。','warning');
     }
   }
@@ -195,16 +195,16 @@ function plotDialog(s,id,prefs) {
   return ['地点详情',html];
 }
 function itemsDialog(s,id) {
-  const p=current(s),whoId=manyHumans(s)?s.turn:0;
+  const p=current(s),whoId=s.network?.you??(manyHumans(s)?s.turn:0);
   const a=ITEMS[id], count=s.players[whoId].items[id];
   if(canPlay(s)&&id===0&&count) {
-    return ['如意骰',msg('选定点数后确认前进，下一格记作第 1 格。')+
+    return ['如意骰',msg('点子选好再出发，下一格才算头一格。')+
       `<div class="choices dice-choices">${[1,2,3,4,5,6].map(n=>listPlace(s,nextSpot(s,n),'target',n,'<span class="sr-only">前进 '+n+' 步</span>'+face(n))).join('')}</div>`+
-      msg('还剩 '+count+' 件，选好目的地后消耗 1 件。')];
+      msg('还剩 '+count+' 件，选好了就用掉 1 件。')];
   }
   const use=canPlay(s)&&id===2&&count;
   return [a.name,`<div class="feature">${item(a.item)}<h3>持有 ${count} 件</h3><p>${a.hint}</p></div>`+
-    (!count?msg('锦囊铺和机遇格可以补充道具。'):!canPlay(s)&&id!==1?msg('轮到你掷骰时就能使用。'):'')+
+    (!count?msg('锦囊铺和机遇格可以补充道具。'):!canPlay(s)&&id!==1?msg('轮到你甩骰子就能用咧。'):'')+
     (use?row(btn('close','','取消','soft'),btn('double','',icon('die')+'使用双骰卡')):row(ok()))];
 }
 function playerPage(s,pid) {
@@ -234,7 +234,7 @@ function leaderboard(s,done=false) {
       <span><strong>${esc(p.name)}</strong><small>${p.out?'已出局':'现金 '+num(p.cash)+' · '+p.plots+' 处地盘'}</small></span>
       ${coins(p.net)}${icon('next')}</button>`).join('')}</div>`+
     msg('总资产为现金与地盘价值之和，包含升级投入。')+
-    (done?row(btn('close','','查看棋盘','soft'),btn('setup','',icon('restart')+'再来一局')):'')];
+    (done?row(btn('close','','查看棋盘','soft'),s.network?btn('arena','',icon('players')+'回牌桌'):btn('setup','',icon('restart')+'再来一局')):'')];
 }
 
 function options(action,values,selected,labels) {
@@ -244,42 +244,42 @@ function options(action,values,selected,labels) {
 function setup(draft,s) {
   const {seats,players,limit,size}=draft;
   return ['新对局',
-    `<div class="setup-row"><b>参与人数</b>${options('seats',[2,3,4],seats,['2 人','3 人','4 人'])}</div>
-    <div class="setup-row route-pick"><b>环游路线</b>${options('size',[44,28],size,['文化大环线 44 格','经典 28 格'])}</div>
-    <div class="setup-row lengths"><b>对局长度</b>${options('length',LENGTHS,limit,LENGTHS.map(n=>n+' 轮'))}</div>
-    <div class="setup-row purse"><b>初始金币</b>${options('purse',PURSES,draft.initial,PURSES.map(num))}</div>
-    <div class="small-title">选择伙伴 <span>点头像换角色，点名字可修改</span></div>
+    `<div class="setup-row"><b>几个人玩</b>${options('seats',[2,3,4],seats,['2 人','3 人','4 人'])}</div>
+    <div class="setup-row route-pick"><b>走哪条线</b>${options('size',[44,28],size,['文化大环线 44 格','经典 28 格'])}</div>
+    <div class="setup-row lengths"><b>玩几轮</b>${options('length',LENGTHS,limit,LENGTHS.map(n=>n+' 轮'))}</div>
+    <div class="setup-row purse"><b>起手金币</b>${options('purse',PURSES,draft.initial,PURSES.map(num))}</div>
+    <div class="small-title">挑个伙计 <span>点头像换人，点名字改个名</span></div>
     <div class="seat-list">${players.slice(0,seats).map((p,i)=>
       `<div class="seat"><button class="pick-avatar" data-action="avatar" data-value="${i}" aria-label="玩家 ${i+1} 更换角色">${avatar(p.character)}</button>
         <input aria-label="玩家 ${i+1} 名字" data-seat="${i}" value="${esc(p.name)}" maxlength="6" placeholder="${CHARACTERS[p.character].name}" autocomplete="off">
         ${i===0?'<b class="host">'+icon('person')+' 玩家 1</b>':`<button class="switch-player ${p.bot?'auto':''}" data-action="bot" data-value="${i}">${icon(p.bot?'robot':'person')}${p.bot?'电脑':'同屏'} ${icon('restart')}</button>`}
       </div>`).join('')}</div>`+
-    msg('点“电脑”切换为同屏玩家，和朋友轮流操作。')+
-    (s.phase!=='done'&&(s.phase!=='ready'||s.turn||s.round>1)?msg('开始新对局会替换当前进度。','warning'):'')+
-    row(btn('close','','取消','soft'),btn('launch','',icon('flag')+'开始对局'))];
+    msg('点“电脑”换成同屏，跟伙计轮流甩骰子。')+
+    (s.phase!=='done'&&(s.phase!=='ready'||s.turn||s.round>1)?msg('开新局会把这盘的进度换掉咧。','warning'):'')+
+    row(btn('close','','取消','soft'),btn('launch','',icon('flag')+'开玩咯'))];
 }
 function rules(s) {
   return ['游戏规则',`<div class="rules">
     <div class="aim">${icon('trophy')}<div><h3>成为荆楚大亨</h3><p>到达约定轮数时，总资产最高者获胜。只剩一人时直接获胜。</p></div></div>
-    <h3>掷骰出发</h3>
-    <p>每人初始 ${coins(s.initial??INITIAL)} 和三种道具各一件。点“掷骰子”或按空格键，确认点数和目的地后点“前进”，也可以再按一次空格键。从下一格数起，按点数顺时针前进。双骰取两颗点数之和。沿途标号显示已走格数，机遇加走和高铁直达单独结算。</p>
+    <h3>甩骰出发</h3>
+    <p>每人起手有 ${coins(s.initial??INITIAL)} 和三种道具各一件。点“甩骰子”或按空格键，确认点数和目的地后点“前进”，也可以再按一次空格键。下一格才是头一格，几点就顺时针走几格。双骰取两颗点数之和。沿途标号显示已走格数，机遇加走和高铁直达单独结算。</p>
     <p>经过起点领 ${coins(LAP)}，正好停在起点再得 ${coins(150)}。每人行动一次为一轮，下一轮由前一位先手的下家先走。</p>
-    <p>在设置中可开启“掷骰后自动前进”，也可以把本局延长至 100 轮。</p>
+    <p>单机点设置可开“掷骰后自动前进”，也能延长到 100 轮。联机等一哈就会照点数自动走。</p>
     <h3>在 3D 棋盘上游玩</h3>
-    <p>按住“掷骰子”向上滑，松手抛出骰子。点棋子打招呼。点地标近看，左右箭头换站，点“地点详情”查地价、租金与文化故事。“本站一问”可以练一道本地题，不影响对局。近看时点编钟、琴弦或节庆模型的不同部位，试着演奏。拖动画面转动视角，用滚轮或双指缩放。点“跟随”或按 Esc 回到棋子。右侧可以俯瞰、切换日照和全屏游玩，顶部可换平面棋盘。</p>
-    <p>点“驾船游江”或江上的帆船，点江面、拖摇杆，或用方向键和 WASD 掌舵。点灯名或“驶向江灯”可自动航行。留心偶尔浮出水面的江豚，点它可以看介绍。每到一站，答对题点亮桥灯。进度留在本机，游江时暂停对局。</p>
+    <p>按住“甩骰子”向上滑，松手抛出骰子。点棋子打招呼。点地标近看，左右箭头换站，点“地点详情”查地价、租金与文化故事。“本站一问”可以练一道本地题，不影响对局。近看时点编钟、琴弦或节庆模型的不同部位，试着演奏。拖动画面转动视角，用滚轮或双指缩放。点“跟随”或按 Esc 回到棋子。右侧可以俯瞰、切换日照和全屏游玩，顶部可换平面棋盘。</p>
+    <p>点“驾船游江”或江上的帆船，点江面、拖摇杆，或用方向键和 WASD 掌舵。点灯名或“驶向江灯”可自动航行。留心偶尔浮出水面的江豚，点它可以看介绍。每到一站，答对题点亮桥灯。进度留在本机。单机游江会暂停，联机时倒计时照走。</p>
     <h3>荆楚文化大环线</h3>
     <p>大环线共 44 格，覆盖全省 17 个市州、直管市及林区。首次停在文化地点即可收集对应印记，奖励 60 金币。每集满 4 枚时，这枚改奖 300 金币。每位玩家单独收集。</p>
     <p>龙舟会、凤凰灯、编钟乐和摆手舞各有一段四拍的表演。听示范或看提示，依次点击图案，完成得 320 金币，观演或失误得 80 金币。图鉴里能随时排练，不计入对局。经典 28 格可阅读图鉴和练习。点右下角的画名可以切换风物。平面棋盘会换背景，立体棋盘会改变光线或植被。</p>
     <h3>语音、乡音与音效</h3>
-    ${hasStories?'<p>点“武汉人讲武汉”，听三位武汉人讲述三镇旧事和家乡味道。选故事，点原文重听一句，也能开启连播或做听力题。听“一吊子汤”时点吊子揭盖，左右拖动看里面。17 段均为乡音苑真人原声节选，仅供非商业学习。原作、署名和许可在每段的“原文”或“出处”里。</p><p>默认“真人优先”，开新局、查看相关地点和到站答题时能听到原声。黄鹤楼等景点和两处美食摊也可以听原声赢金币，奖励与原题相同。点“看原文”读整段话，或选“换成文化题”。选“只听真人”可关闭合成语音的自动播放。你自己录过的台词仍优先播放。</p>':''}
-    <p>点“语音向导”选择武汉话或普通话。内置的 AI 向导用原创音色配音，报点、报站、方言例句、展馆与听游讲解都能离线播放。双骰报合计点数。普通话及完整读题使用设备的本机中文语音。进入九站听游，点序号可以换站。</p>
+    ${hasStories?'<p>点“武汉人讲武汉”，听三位武汉人讲述三镇旧事和家乡味道。选故事，点原文重听一句，也能开启连播或做听力题。听“一吊子汤”时点吊子揭盖，左右拖动看里面。17 段均为乡音苑真人原声节选，仅供非商业学习。原作、署名和许可在每段的“原文”或“出处”里。</p><p>默认“真人优先”，开新局、查看相关地点和到站答题时能听到原声。黄鹤楼等景点和两处美食摊也可以听原声赢金币，奖励与原题相同。点“看原文”读整段话，或选“换道文化题”。选“只听真人”，合成语音就不会自己响了。你自己录过的台词仍优先播放。</p>':''}
+    <p>点“语音向导”听武汉话。你录过的原声优先，AI 用原创音色试配报点、报站、例句、讲解和部分问答。双骰只报合计点数。想听题干、选项跟讲解都配齐的，进“武汉话听题局”。缺配音的地方看文字就行。</p>
     ${hasStories?'<p>在“武汉人自己讲”里听武汉人的亲身讲述。点“慢听关键句”以 0.8 倍速跟读，亮起的字对应当下读音，金线显示音高。原声来自乡音苑，仅供非商业学习。六道听辨题独立计分，不改变金币和错题本。</p>':''}
-    <p>想听到熟悉的乡音，可以在家乡话配音台录下几句，或选取现成音频。选武汉话，打开“优先播放家乡话录音”即可使用。录音与对局存档分开，换设备时可单独导出配音包。</p>
+    <p>想听到熟悉的乡音，可以在家乡话配音台录下几句，或选取现成音频。打开“优先播放家乡话录音”即可使用。录音与对局存档分开，换设备时可单独导出配音包。</p>
     <h3>走进 3D 荆楚馆</h3>
     <p>棋盘上的 3D 荆楚馆有五件可操作的展品。拖动旋转，双指或滚轮缩放，点击展品尝试拆楼、敲钟、开盒、观剑和击鼓。也能用方向键、加减号和回车操作。每个展品的操作都试过一次，标签会打勾。操作后点“考考刚才的发现”，第一题就和刚才的操作相关。</p>
-    <h3>沿途问答与文化练习</h3>
-    <p>到访地盘时会遇到与当地有关的小问题，答对先领 ${coins(80)}，答错不扣钱，也可以跳过。答完再照常买地、升级或交租。设置里可以改为只在奇数轮出题，或只保留美食摊的问答。</p>
+    <h3>到站问一哈与文化练习</h3>
+    <p>到访地盘时会遇到与当地有关的小问题，答对先领 ${coins(80)}，答错不扣钱，也可以跳过。答完再买地、升级或交租。设置里可以改为只在奇数轮出题，或只保留美食摊的问答。</p>
     <p>点“文化问答”可自由练习 ${QUIZ.length} 道题，主题不限，每组 5 题。对局和练习中玩家答错的题都会进入本机错题本，重答正确即可移出。电脑答题不计入。“听声识荆楚”有 10 道听辨题，点“播放声音”听线索，静音时自动展开文字提示。练习记录和对局存档分开保存。</p>
     <h3>买地、升级与收租</h3>
     <p>走到空地可按标价购买。其他玩家走到你的地盘需交租，等级越高租金越高。已售格底部显示房主颜色、房屋等级和租金。</p>
@@ -292,9 +292,12 @@ function rules(s) {
     <h3>结算与出局</h3>
     <p>总资产等于现金加上地价和全部升级投入。相同时依次比较现金、地盘数量，仍相同则并列。</p>
     <p>现金付不起租金或事件开销时，从价值最低的地盘开始按投入的 75% 自动转让。仍付不起则交出剩余现金并出局。</p>
+    <h3>联机喊伙计，或请 AI 上桌</h3>
+    <p>从游戏网址点“联机”，开好桌把邀请发给伙计。想跟 AI 比一盘，就点“请 AI 上桌”。凑齐两到四人，大家点准备，房主开局。</p>
+    <p>每步考虑 150 秒，超时电脑先走。点“牌桌”可以接手。答题、掷骰都由服务器记账，你的单机存档照旧留到。</p>
     <h3>和朋友一起玩</h3>
     <p>选择“新对局”，把电脑切换为同屏玩家。大家可以在同一台设备上轮流掷骰。进度自动保存在当前浏览器，也可在设置中导出。</p>
-    </div>`+row(ok('知道了'))];
+    </div>`+row(ok('晓得了'))];
 }
 function itemRules() {
   return `<div class="rule-items">${ITEMS.map(a=>`<div>${item(a.item)}<p><b>${a.name}</b>　${a.hint}</p></div>`).join('')}</div>`;
@@ -302,14 +305,19 @@ function itemRules() {
 function settings(s,prefs,durable,hasBack) {
   const toggle=(label,action,enabled)=>`<div class="setup-row"><b>${label}</b><button class="switch" data-action="${action}" role="switch" aria-label="${label}" aria-checked="${enabled}"></button></div>`;
   const longer=LENGTHS.filter(n=>n>s.limit);
+  if(s.network)return ['联机设置',
+    `<button class="open-sounds" data-action="speech">${icon('volume')}<b>向导与声音</b><small>武汉话 · 原声 · 音效</small>${icon('next')}</button>`+
+    toggle('立体棋盘','world',prefs.world)+toggle('游戏音效','sound',prefs.sound)+toggle('减少动画','reduce',prefs.reduce)+toggle('优先高清 3D','hd',prefs.hd)+
+    msg('这桌的轮数、问答和走格都是服务器在管。刷新能接到玩，单机存档给你留到。')+
+    row(btn('arena','',icon('players')+'我的牌桌','soft'),ok('晓得了'))];
   return ['游戏设置',
     `<button class="open-sounds" data-action="speech">${icon('volume')}<b>向导与声音</b><small>${prefs.muted?'已静音':'武汉话 · 听游 · 环境声'}</small>${icon('next')}</button>`+
     toggle('立体棋盘','world',prefs.world)+toggle('游戏音效','sound',prefs.sound)+toggle('减少动画','reduce',prefs.reduce)+toggle('优先高清 3D','hd',prefs.hd)+toggle('掷骰后自动前进','autoMove',prefs.autoMove)+toggle('自动快进电脑回合','skipBots',prefs.skipBots)+
-    `<div class="setup-row quiz-mode"><b>沿途问答</b>${options('tourMode',[1,2,0],prefs.tourMode,['每站','隔轮','仅摊位'])}</div>`+
+    `<div class="setup-row quiz-mode"><b>到站问一哈</b>${options('tourMode',[1,2,0],prefs.tourMode,['每站','隔轮','仅摊位'])}</div>`+
     `<div class="setup-row"><b>游戏速度</b>${options('speed',[1,2,4],prefs.speed,['正常','2 倍','4 倍'])}</div>`+
     (s.phase!=='done'?`<div class="setup-row increase"><b>延长对局<small>当前 ${s.limit} 轮</small></b>${!longer.length?'<small>已达最长轮数</small>':options('extend',longer,0,longer.map(n=>n+' 轮'))}</div>`:'')+
     `<div class="small-title">对局存档</div>`+
-    msg(durable?'当前浏览器会自动保存对局，关闭后再打开可继续。换设备时可导出存档带走。':'当前浏览器无法自动保存，请在离开前导出存档。',durable?'':'warning')+
+    msg(durable?'这盘自动存在浏览器里头，关了再开能接到玩。要换设备，先把存档导出来。':'当前浏览器无法自动保存，请在离开前导出存档。',durable?'':'warning')+
     row(btn('export','',icon('download')+'导出存档','soft'),btn('import','',icon('save')+'读取存档','soft'))+
     '<input type="file" id="file" accept="application/json,.json" hidden>'+
     row(hasBack?btn('back','','完成'):ok('完成'))];

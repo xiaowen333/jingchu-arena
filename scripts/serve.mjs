@@ -1,18 +1,79 @@
 import {createServer} from 'node:http';
-import {readFile} from 'node:fs/promises';
-const index = new URL('../public/index.html',import.meta.url);
-const port = 3000;
-createServer(async(req,res)=>{
+import {readFile,stat} from 'node:fs/promises';
+import {createReadStream,existsSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {Readable} from 'node:stream';
+import {fileURLToPath} from 'node:url';
+import {createService,archive} from '../arena/service.js';
+import {openStore} from '../arena/sqlite.mjs';
+import {handle} from '../arena/http.js';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+const out=resolve(root,'public');
+const published=new Set(JSON.parse(await readFile(resolve(out,'manifest.json'),'utf8')).files);
+const store=openStore(process.env.JINGCHU_DB||resolve(root,'.var/jingchu.sqlite'));
+const stories=existsSync(resolve(out,'study.flag'))?
+  archive(JSON.parse(await readFile(resolve(root,'study/phonemica/long/stories.json'),'utf8'))):null;
+const service=createService(store,{stories});
+const visitors=new Map();
+function throttle(ip,enter){
+  const now=Date.now();
+  let item=visitors.get(ip);
+  if(!item||item.end<=now){
+    item={end:now+60_000,calls:0,enters:0};
+    visitors.set(ip,item);
+  }
+  // Multiple seats, tabs or a whole household may share one address.
+  return ++item.calls<=1800&&(!enter||++item.enters<=60);
+}
+setInterval(()=>{
+  const now=Date.now();
+  for(const [ip,item] of visitors)if(item.end<now)visitors.delete(ip);
+  store.expire(now).catch(()=>console.warn('房间清理稍后重试'));
+},60_000).unref();
+const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',
+  mp3:'audio/mpeg',webp:'image/webp',woff:'font/woff',svg:'image/svg+xml',png:'image/png',json:'application/json'};
+
+async function handler(req,res){
   const path=req.url.split('?')[0];
-  if(!['/','/index.html','/download'].includes(path) || !['GET','HEAD'].includes(req.method)) {
+  if(path.startsWith('/api/')||path==='/mcp'){
+    const request=new Request('http://localhost'+path,{method:req.method,headers:req.headers,
+      ...(['GET','HEAD'].includes(req.method)?{}:{body:Readable.toWeb(req),duplex:'half'})});
+    const response=await handle(request,service,{host:req.headers.host,previewHost:process.env.CODEX_PREVIEW_HOST,limit:enter=>throttle(req.socket.remoteAddress,enter)});
+    res.writeHead(response.status,Object.fromEntries(response.headers));
+    res.end(Buffer.from(await response.arrayBuffer()));return;
+  }
+  const front=['/','/index.html','/download'].includes(path);
+  if(!['GET','HEAD'].includes(req.method)||(!front&&!published.has(path.slice(1)))) {
     res.writeHead(404);res.end('Not Found');return;
   }
-  try {
-    const body=await readFile(index);
-    const headers={'Content-Type':'text/html; charset=utf-8','Content-Length':body.length,
-      'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'};
-    if(path==='/download') headers['Content-Disposition']="attachment; filename*=UTF-8''"+encodeURIComponent('荆楚大亨.html');
-    res.writeHead(200,headers);
-    res.end(req.method==='HEAD'?undefined:body);
-  } catch { res.writeHead(503);res.end('Please build the game first.'); }
-}).listen(port,'0.0.0.0',()=>console.log('荆楚大亨 listening on port '+port));
+  const file=front?resolve(out,path!=='/download'&&existsSync(resolve(out,'live.html'))?'live.html':'index.html'):
+    resolve(out,path.slice(1));
+  const info=await stat(file);
+  let start=0,end=info.size-1,status=200;
+  const etag='W/"'+info.size+'-'+Math.trunc(info.mtimeMs)+'"';
+  const headers={'Content-Type':mime[file.split('.').pop()],ETag:etag,'Cache-Control':'no-cache',
+    'X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer'};
+  if(req.headers['if-none-match']===etag){res.writeHead(304,headers);res.end();return;}
+  if(path==='/download')headers['Content-Disposition']="attachment; filename*=UTF-8''"+encodeURIComponent('荆楚大亨.html');
+  const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+  if(range){
+    start=Number(range[1]);
+    if(range[2])end=Math.min(Number(range[2]),end);
+    if(start>end){res.writeHead(416,{'Content-Range':'bytes */'+info.size});res.end();return;}
+    status=206;headers['Content-Range']='bytes '+start+'-'+end+'/'+info.size;
+  }
+  res.writeHead(status,{...headers,'Content-Length':end-start+1});
+  if(req.method==='HEAD'){res.end();return;}
+  const stream=createReadStream(file,{start,end});
+  stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());stream.pipe(res);
+}
+const port=Number(process.env.PORT||3000);
+const server=createServer((req,res)=>handler(req,res).catch(e=>{
+  if(res.headersSent)return res.destroy();
+  res.writeHead(e.code==='ENOENT'?404:503);res.end('Game unavailable');
+}));
+server.requestTimeout=15000;
+server.headersTimeout=10000;
+server.listen(port,process.env.HOST||'0.0.0.0',()=>console.log('荆楚大亨 listening on port '+server.address().port));
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(()=>store.close()));

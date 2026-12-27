@@ -70,7 +70,7 @@ export function createGame({players=templates(),limit=50,seed,size=BOARD.length,
     land:Array(size).fill(null), stamp:null, logs:[], questions:[], events:[]
   };
   log(s,'荆楚之旅开始，每人获得 '+money(initial)+' 金币。',-1,'flag');
-  log(s,'率先出发！',0,'dice');
+  log(s,'头一个出发咧！',0,'dice');
   return s;
 }
 
@@ -169,8 +169,8 @@ function debit(s,due,to=null) {
   } else log(s,'支出 '+paid+' 金币。');
   if(paid<due) {
     p.out=true;
-    log(s,'资金不足，退出本局。');
-    finish(s,'资金不足，遗憾出局','已支付 '+paid+' 金币','minus');
+    log(s,'本钱用完了，这盘先歇一哈。');
+    finish(s,'钱不够，这盘出局咧','已支付 '+paid+' 金币','minus');
   }
 }
 function roll(s,mode,value) {
@@ -268,7 +268,7 @@ function settle(s) {
     case 'place':
       if(!site) {
         if(p.cash>=b.price) offer(s,'buy');
-        else {log(s,'现金不足，错过'+b.name+'。'); finish(s,'到达'+b.name,'现金不足，暂时路过');}
+        else {log(s,'现金不足，错过'+b.name+'。'); finish(s,'到达'+b.name,'钱没带够，先路过');}
       } else if(site.owner===s.turn) {
         if(site.level<3) {
           site.level++;
@@ -283,8 +283,8 @@ function settle(s) {
       break;
     case 'start':
       p.cash+=150;
-      log(s,'正好停在起点，再得 150 金币。');
-      finish(s,'回到起点，双喜临门！','+650 金币','plus');
+      log(s,'刚好停到起点，再拿 150 金币。');
+      finish(s,'回起点咧，双喜临门！','+650 金币','plus');
       break;
     case 'rail': {
       // Three routes chosen from three different parts of the province.
@@ -348,7 +348,7 @@ function choose(s,value) {
         log(s,'买下'+b.name+'，花费 '+b.price+' 金币。');
         finish(s,'买下'+b.name,'−'+b.price+' 金币');
       } else if(value==='skip') {
-        log(s,'路过'+b.name+'，暂不购买。');
+        log(s,'路过'+b.name+'，这回先不买。');
         finish(s,'路过'+b.name);
       } else return false;
       break;
@@ -368,7 +368,7 @@ function choose(s,value) {
       break;
     case 'rail':
       if(value==='skip') {
-        log(s,'在高铁站休息，领到 80 金币。');
+        log(s,'在高铁站歇了哈子，领到 80 金币。');
         p.cash+=80;
         finish(s,'在高铁站歇脚','+80 金币','plus');
       } else if(o.options.includes(value) && p.cash>=TICKET) {
@@ -385,7 +385,7 @@ function choose(s,value) {
       if(!Number.isInteger(value) || !ITEMS[value]) return false;
       const result=giveCard(s,value);
       log(s,'在锦囊铺'+result+'。');
-      finish(s,'锦囊到手',result,'plus');
+      finish(s,'锦囊到手咧',result,'plus');
       break;
     }
     case 'visit':
@@ -396,7 +396,7 @@ function choose(s,value) {
       const visit=o.kind==='visit',right=o.order[value]===0, prize=visit?(right?80:0):(right?300:60);
       if(right) p.correct++;
       p.cash+=prize;
-      log(s,'在'+b.name+(visit?'':'摊')+(right?'答对啦':'答错了')+(prize?'，获得 '+prize+' 金币。':'。'));
+      log(s,'在'+b.name+(visit?'':'摊')+(right?'答对啦':'差一点点')+(prize?'，获得 '+prize+' 金币。':'。'));
       offer(s,visit?'story':'answer',{q:o.q,right,prize});
       if(o.tale){
         (s.heard??=[]).push(o.tale);
@@ -410,7 +410,7 @@ function choose(s,value) {
       break;
     case 'answer':
       if (value!=='ok') return false;
-      finish(s,o.right?'答对啦，蛮扎实！':'下次再来！','+'+o.prize+' 金币','plus');
+      finish(s,o.right?'答对啦，蛮扎实！':'冇得事，下回再来！','+'+o.prize+' 金币','plus');
       break;
     default: return false;
   }

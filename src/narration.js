@@ -160,7 +160,7 @@ export function speakView(view,s,prefs){
   const question=view.type==='choice'&&s.offer?.tale;
   const after=question&&['story','answer'].includes(s.offer.kind);
   if(!after&&currentStrip&&useStories(prefs)&&prefs.guide&&!prefs.muted&&!own&&!document.hidden&&
-     navigator.userActivation?.hasBeenActive!==false&&!(prefs.readQuiz&&!onlyPeople(prefs)&&spec?.id==='detail')){
+     navigator.userActivation?.hasBeenActive!==false ){
     const card=currentStrip.card;
     if(question||view.type!=='choice'||!lastSeen.has(card.id)){
       lastSeen.add(card.id);

@@ -1,3 +1,4 @@
+import {connectArena} from './arena.js';
 import { CHARACTERS, ALBUM, SCENES, boardFor, sceneIndex } from './data.js';
 import { createGame, restoreGame, templates, act, computer, current, movement, INITIAL, PURSES, validSave, festivalPattern, hasPlayer, BOT_TEMPO } from './game.js';
 import { render as paint } from './screen.js';
@@ -10,7 +11,7 @@ import { mountSoundtrip } from './soundtrip.js';
 import { mountVoicebook } from './voicebook.js';
 import { play, playNote, playRecording, playDub, playObject, silenceEffects, audioEnabled, unlock, ambientScene, duckEffects, clearClue, playClue } from './sound.js';
 import { mountGallery, EXHIBITS } from './gallery.js';
-import { initGuide,stopTalking,announce,cueOnOpen,dialogSpeech,rollWords,feedback,deviceVoices,reportingRoll,phraseSpeech,listenSpec } from './guide.js';
+import { initGuide,canRead,stopTalking,announce,cueOnOpen,dialogSpeech,rollWords,feedback,reportingRoll,phraseSpeech,listenSpec } from './guide.js';
 import { recordAnswer, beginStudy, studyAnswer } from './learning.js';
 
 import {HEARING} from './curriculum.js';
@@ -36,11 +37,10 @@ const prefs={
   muted:oldPrefs?.muted===true,
   guide:oldPrefs?.guide??oldPrefs?.sound!==false,
   caption:oldPrefs?.caption!==false,
-  local:oldPrefs?.local!==false,
+  local:true,
   dub:oldPrefs?.dub!==false,
   personal:oldPrefs?.personal!==false,
-  reader:typeof oldPrefs?.reader==='string'?oldPrefs.reader:'auto',
-  readQuiz:oldPrefs?.readQuiz===true,
+  readQuiz:oldPrefs?.readQuiz!==false,
   volume:[.37,.72,1].includes(oldPrefs?.volume)?oldPrefs.volume:.72,
   ambient:oldPrefs?.ambient??oldPrefs?.sound!==false,
   tourMode:[0,1,2].includes(oldPrefs?.tourMode)?oldPrefs.tourMode:1,
@@ -74,11 +74,108 @@ const cityApi={open,unmute(){
   prefs.light=light;store(SETTINGS,prefs);
 },fallback(){
   prefs.world=false;paint(s,prefs);
-  notify('这台设备暂时无法显示 3D，已切换到平面棋盘。');
+  notify('这台设备开不了 3D，先用平面棋盘接到玩。');
 }};
 function render(state,options){
   paint(state,options);syncWorld(state,options,cityApi);
 }
+let solo=null,travelId,clockId;
+const statusEl=document.getElementById('room-status');
+function liveStatus(room){
+  clearTimeout(clockId);
+  statusEl.hidden=!room;
+  if(!room)return;
+  const base=room.status==='lobby'?'等伙计 · '+room.seats.length+'/4':room.status==='done'?'已结算':
+    room.seats[room.you].auto?'电脑托管':room.game.turn===room.you?'轮到你咧':'等一哈';
+  const localDeadline=Date.now()+(room.due-room.serverTime);
+  function update(){
+    const count=Math.ceil((localDeadline-Date.now())/1000);
+    const timed=room.status==='playing'&&['choose','ready'].includes(room.game.phase)&&count>0;
+    statusEl.textContent=document.body.classList.contains('arena-offline')?'正在重连…':
+      room.code+' · '+base+(timed?' '+count+'s':'');
+    if(room.status!=='done')clockId=setTimeout(update,950);
+  }
+  update();
+}
+function arenaReset(){
+  clearTimeout(travelId);clearTimeout(timer);
+  stopTalking();closeAll(false);
+  if(solo)s=solo;
+  render(s,prefs);liveStatus(arena.current);
+}
+function arenaUpdate(next,packet,previous,op,first){
+  clearTimeout(travelId);clearTimeout(timer);
+  const before=first?null:s,prior=before?.offer?.kind,oldPhase=before?.phase;
+  const sameBeat=before&&before.network.mine===next.network.mine&&before.turn===next.turn&&oldPhase===next.phase&&prior===next.offer?.kind&&
+    before.offer?.tale===next.offer?.tale&&before.offer?.cursor===next.offer?.cursor;
+  if(first||!sameBeat||op==='play'||op==='resume'){
+    if(exploring&&(next.network.mine||first||next.phase==='done'))cityMode('home');
+    if(first||next.phase==='done'||next.network.mine||views.some(v=>v.type==='choice')){
+      stopTalking();closeAll(false);
+    }
+  }
+  liveStatus(packet);
+  // Keep the render object stable: 3D dice and token tweens key off match
+  // identity. Only the authoritative packet can finish or bill the route.
+  if(first)s={...next};else Object.assign(s,next);
+  const repaint=()=>{
+    render(s,prefs);
+    if(!views.length&&!arena.modal)resume3D();
+    if(!views.length&&!arena.modal&&!exploring){
+      updateSoundscape();
+      if(s.phase==='choose'&&s.network.mine)open('choice');
+      else if(s.phase==='done')open('result');
+    }
+  };
+  if(sameBeat&&op!=='play'&&op!=='resume'){
+    render(s,prefs);return;
+  }
+  if(s.network.mine&&s.phase==='choose'&&['story','answer'].includes(s.offer?.kind)&&op==='play'){
+    if(!s.offer.tale)recordAnswer(s.offer.q,s.offer.right);
+    else if(s.offer.right)stamp(s.offer.tale);
+  }
+  const trip=packet.trip;
+  if(trip&&!first&&(!previous?.trip||previous.trip.started!==trip.started)&&!document.hidden){
+    const {from,total,to}=trip;
+    const end=s.players,ms=Math.max(54,Math.min(prefs.reduce?70:216,(packet.due-packet.serverTime-150)/total));
+    let i=0;
+    function hop(){
+      if(arena.current!==packet)return;
+      s.players=end.map((p,j)=>j===s.turn?{...p,pos:(from+i)%s.land.length}:p);
+      s.phase=i===total?'land':'walk';
+      s.steps=total-i;
+      if(i===total){s.players=end;s.players[s.turn].pos=to;}
+      if(i)play('step',false);
+      render(s,prefs);
+      if(!arena.modal&&!views.length)resume3D();
+      if(i++<total)travelId=setTimeout(hop,ms);
+    }
+    hop();return;
+  }
+  if(!arena.modal&&!views.length&&(!sameBeat||op==='play'))effect({type:s.phase==='ready'&&s.built?'upgrade':'network'},false);
+  repaint();
+  if(s.phase==='dice'&&!first&&!sameBeat&&!arena.modal){
+    announce({id:'roll'+s.dice.reduce((a,b)=>a+b,0),text:rollWords(s)});
+  }
+  if(s.phase==='ready'&&s.network.mine&&!first&&!s.built&&!sameBeat&&!arena.modal)arenaSpeak('you');
+  if(s.phase==='end'&&prior==='buy'&&s.network.mine&&s.land[current(s).pos]?.owner===s.turn)announce({id:'deal'});
+}
+function arenaSpeak(id){announce({id:'net'+id});}
+const arena=connectArena({notify,unlock,status:liveStatus,speak:arenaSpeak,
+  pause(){pause3D();clearTimeout(timer);stopTalking();silenceEffects();},
+  resume(){if(!dialog.open){resume3D();schedule();}},
+  enter(){
+    clearTimeout(timer);
+    if(exploring)cityMode('home');
+    solo=s;closeAll(false);
+    liveStatus(arena.current);
+  },
+  update:arenaUpdate,
+  reset:arenaReset,
+  exit(){arenaReset();solo=null;refresh(false);resume3D();}
+});
+
+
 function makeDraft() {
   const players=s.players.map(({name,character,bot})=>({name,character,bot}));
   const seats=players.length;
@@ -178,7 +275,7 @@ function showView(focusAction) {
   }
   if(view.type==='voicebook'){
     silenceEffects();ambientScene(-1);
-    const leave=mountVoicebook(dialog,prefs);
+    const leave=mountVoicebook(dialog,prefs,view.value);
     unmount=()=>{leave();updateSoundscape();};
   }
   if(view.type==='gallery')unmount=mountGallery(dialog,view.value,prefs,playObject,unlock,card=>{view.observation=card;});
@@ -222,7 +319,7 @@ function updateSoundscape() {
 function refresh(autoShow=true) {
   updateSoundscape();
   render(s,prefs);
-  if(autoShow && s.phase==='choose'&&!current(s).bot) open('choice');
+  if(autoShow && s.phase==='choose'&&!current(s).bot&&(!s.network||s.network.mine)) open('choice');
   else if(autoShow && s.phase==='done') open('result');
   else schedule();
 }
@@ -248,6 +345,7 @@ function duration() {
 }
 function schedule() {
   clearTimeout(timer);
+  if(arena.active||arena.modal)return;
   if(exploring||views.length||document.hidden||s.phase==='done') return;
   if(!hasPlayer(s) || (current(s).bot && prefs.skipBots)) {timer=setTimeout(fastForward,120);return;}
   if(!current(s).bot && (['ready','choose'].includes(s.phase) || (s.phase==='dice'&&!prefs.autoMove))) return;
@@ -273,7 +371,8 @@ function effect(a,stepped) {
   if(stepped) return play('step',bot);
   if(s.phase==='choose' && !bot && ['story','answer'].includes(s.offer?.kind))return s.offer.right?playObject('plucks',{rate:1.22,level:.69}):play('expense');
   if(s.phase==='choose'&&!bot&&s.offer?.kind==='rail')return playObject('train',{level:.66,rate:1.15});
-  if(s.phase==='choose'&&!bot&&s.offer?.kind==='visit'&&!HEARING[s.offer.q]&&(!prefs.readQuiz||!deviceVoices().length)){
+  if(s.phase==='choose'&&!bot&&s.offer?.kind==='visit'&&!HEARING[s.offer.q]&&!s.offer.tale&&
+    (!prefs.readQuiz||!canRead({question:s.offer.q,order:s.offer.order},prefs))){
     const spot=boardFor(s)[current(s).pos].name;
     const fx=PLACE_SOUNDS[spot];
     if(fx){
@@ -289,11 +388,15 @@ function effect(a,stepped) {
   }
 }
 function dispatch(action) {
+  if(arena.active){
+    if(!s.network)return arena.open();
+    return arena.play(action);
+  }
   if(exploring)cityMode('home');
   const stepped=s.phase==='walk' && action.type==='tick';
   const prior=s.offer?.kind;
   const inConcert=nowView()?.type==='choice' && s.offer?.kind==='festival';
-  if(action.type==='tick'&&s.phase==='land')action.listening=useStories(prefs)&&(!prefs.readQuiz||onlyPeople(prefs));
+  if(action.type==='tick'&&s.phase==='land')action.listening=useStories(prefs);
   if(!act(s,action)) return;
   // Do not let a previous question or a long description play into a move.
   if(action.type==='choose' && !current(s).bot && !inConcert)stopTalking();
@@ -368,6 +471,10 @@ function stopClueButton(){
   b.querySelector('span').textContent=b.dataset.base||'再听一次';
 }
 function command(action,v,button) {
+  if(action==='arena')return arena.open();
+  if(arena.active&&!s.network)return arena.open();
+  if(arena.active&&['fast','extend','setup','load','import','launch','export','bot','seats'].includes(action))return;
+  if(s.network&&!s.network.mine&&['roll','advance','target','double','upgrade','choice','choose','manage'].includes(action))return;
   switch(action) {
     case 'world':updatePrefs('world',!prefs.world);break;
     case 'close':closeAll();break;
@@ -405,8 +512,8 @@ function command(action,v,button) {
       if(ok===undefined)break;
       if(ok)playObject('plucks',{rate:1.27,level:.65});else play('expense');
       showView('next-study');
-      const reading=prefs.readQuiz&&deviceVoices().length&&dialogSpeech(view,s,prefs.local);
-      announce(reading||{id:feedback(ok)});
+      const reading=dialogSpeech(view,s,true);
+      announce((prefs.readQuiz||view.value.key==='voiced')&&canRead(reading,prefs)?reading:{id:feedback(ok)});
       dialog.querySelector('.explain')?.scrollIntoView({block:'nearest'});break;
     }
     case 'next-study':{
@@ -439,12 +546,12 @@ function command(action,v,button) {
       }else failed();
       break;
     }
-    case 'voicebook':open('voicebook');break;
+    case 'voicebook':open('voicebook',v);break;
     case 'dub':case 'personal':case 'hd':case 'muted':case 'guide':case 'readQuiz':case 'caption':case 'ambient':
       if(action==='readQuiz'&&!prefs.readQuiz)prefs.guide=true;
       if(action==='guide'&&prefs.guide)prefs.readQuiz=false;
       updatePrefs(action,!prefs[action]);break;
-    case 'local':updatePrefs('local',v==='true');break;
+
     case 'volume':updatePrefs('volume',Number(v));break;
     case 'audition':{
       const playing=button.getAttribute('aria-pressed')==='true';
@@ -551,11 +658,6 @@ dialog.addEventListener('input',e=>{
   if(draft && e.target.hasAttribute('data-seat')) draft.players[Number(e.target.dataset.seat)].name=e.target.value;
 });
 dialog.addEventListener('change',async e=>{
-  if(e.target.id==='device-reader'){
-    const selected=deviceVoices()[Number(e.target.value)];
-    updatePrefs('reader',selected?.voiceURI||'auto');
-    return;
-  }
   if(e.target.id!=='file') return;
   const file=e.target.files[0], view=nowView();
   if(!file) return;
@@ -566,7 +668,7 @@ dialog.addEventListener('change',async e=>{
     if(!validSave(loaded)) throw Error();
     if(nowView()===view) open('importConfirm',loaded);
   } catch {
-    if(nowView()===view) open('message','这个文件不是有效的《荆楚大亨》存档，当前进度没有改变。');
+    if(nowView()===view) open('message','这个存档没读出来，你这盘的进度还在。');
   }
 });
 document.addEventListener('click',e=>{
@@ -590,7 +692,7 @@ document.addEventListener('click',e=>{
   command(action, value!==undefined && /^\d+$/.test(value)?Number(value):value,el);
 });
 document.addEventListener('keydown',e=>{
-  if(['fly','river'].includes(document.getElementById('board').dataset.view)||e.code!=='Space'||e.altKey||e.ctrlKey||e.metaKey||dialog.open||e.repeat) return;
+  if(['fly','river'].includes(document.getElementById('board').dataset.view)||e.code!=='Space'||e.altKey||e.ctrlKey||e.metaKey||dialog.open||arena.modal||e.repeat) return;
   if(e.target.closest('button:not([data-action="roll"]):not([data-action="advance"]),input')) return;
   if((s.phase==='ready'||s.phase==='dice')&&!current(s).bot) {
     e.preventDefault();
@@ -618,10 +720,12 @@ function startExpedition(mode,index=0,wait=false){
   if(rect.top<0||rect.bottom>innerHeight)stage.scrollIntoView({block:'center'});
 }
 const storyId=hash=>/^#wuhan(?:\/[a-z]+)?$/.test(hash);
-const listenFirst=['#listen','#voices','#river'].includes(window.location.hash)||storyId(location.hash);
+const listenFirst=arena.hash()||['#listen','#voices','#river'].includes(window.location.hash)||storyId(location.hash);
 refresh(!listenFirst);
 function listenLink(){
   const {hash}=window.location;
+  if(arena.hash()){arena.open();return;}
+  if(arena.active)return;
   if(nowView()?.type==='voicebook')return;
   if(storyId(hash)||hash==='#river'){
     const id=hash.slice('#wuhan/'.length);

@@ -1,5 +1,5 @@
 import {build} from 'esbuild';
-import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,rm,copyFile} from 'node:fs/promises';
 const inline=async(path,loader={})=>(await build({
   entryPoints:[path],minify:true,write:false,bundle:true,target:['es2020','safari15'],loader,
   charset:'utf8',legalComments:'none'
@@ -12,7 +12,15 @@ const [html,css,js,license,three]=await Promise.all([
   readFile('assets/THREE-LICENSE.txt','utf8')
 ]);
 // Keep the CC BY-NC-SA learning collection out of the standalone original.
-async function oralCollection(){
+async function oralCollection(web=false){
+  async function audioRef(source,tag){
+    if(web){
+      const file='oral-'+tag+'.mp3';
+      await copyFile(source,'public/assets/'+file);
+      return '/assets/'+file;
+    }
+    return 'data:audio/mpeg;base64,'+(await readFile(source)).toString('base64');
+  }
   const path='study/phonemica/';
   const cards=JSON.parse(await readFile(path+'cards.json','utf8'));
   const waves=JSON.parse(await readFile(path+'waves.json','utf8'));
@@ -21,7 +29,7 @@ async function oralCollection(){
     if(!/^[a-z]+$/.test(id)||!waves[id]||focus[0]<0||focus[0]>=focus[1]||focus[1]>waves[id].seconds+.002||
         !options[answer]||caption.length!==3||waves[id].wave.length!==60||
         waves[id].pitch.length!==100||waves[id].starts.length!==Array.from(caption[1].slice(0,-1)).length)throw new Error('Invalid listening excerpt '+id);
-    Object.assign(card,waves[id],{audio:'data:audio/mpeg;base64,'+(await readFile(path+id+'.mp3')).toString('base64')});
+    Object.assign(card,waves[id],{audio:await audioRef(path+id+'.mp3','word-'+id)});
   }
   const oral=JSON.parse(await readFile(path+'long/stories.json','utf8'));
   const seen=new Set();
@@ -32,10 +40,11 @@ async function oralCollection(){
       captions.length<2||captions[0][0]!==0||captions.some(([t,line],i)=>t>=seconds||!line||i&&t<=captions[i-1][0])||
       !clip.note||!quiz.q||quiz.options.length!==3||!quiz.options[quiz.answer])throw new Error('Invalid narrative '+id);
     seen.add(id);
-    clip.audio='data:audio/mpeg;base64,'+(await readFile(path+'long/'+id+'.mp3')).toString('base64');
+    clip.audio=await audioRef(path+'long/'+id+'.mp3','story-'+id);
   }
-  const artwork=(await readFile('study/stories.webp')).toString('base64');
-  return '<style>.oral-photo.trip-painting:after{background-image:url(data:image/webp;base64,'+artwork+')}</style>'+
+  if(web)await copyFile('study/stories.webp','public/assets/stories.webp');
+  const artwork=web?'/assets/stories.webp':'data:image/webp;base64,'+(await readFile('study/stories.webp')).toString('base64');
+  return '<style>.oral-photo.trip-painting:after{background-image:url('+artwork+')}</style>'+
     '<script type="application/json" id="narratives">'+JSON.stringify(oral).replaceAll('<','\\u003c')+'</script>'+
     '<script type="application/json" id="phonemica">'+JSON.stringify(cards).replaceAll('<','\\u003c')+'</script>';
 }
@@ -46,5 +55,41 @@ const content=html.replace('<!-- oral collection -->',()=>pack)
   .replace('/* app */',()=>js.replace(/<\/script/gi,'<\\/script'))
   .replace('</head>',()=>'<!-- Ma Shan Zheng (subset)\n'+(license+'\nThree.js\n'+three).split('--').join('—')+'-->\n</head>');
 await mkdir('public',{recursive:true});
-await writeFile('public/index.html',content);
-console.log((study?'含乡音苑非商业长篇口述与听辨材料的学习版':'原创配音版')+'已生成 public/index.html，'+(Buffer.byteLength(content)/1048576).toFixed(2)+' MiB');
+// The live game streams one card at a time. The standalone file also works
+// from file://, with no server, browser voice, tracking or remote request.
+const tracks=JSON.parse(await readFile('assets/quiz/times.json','utf8'));
+const payloads=[];
+await mkdir('public/audio',{recursive:true});
+for(const file of Object.keys(tracks)){
+  if(!/^c\d+$/.test(file))throw Error('Unexpected card id');
+  const src='assets/quiz/'+file+'.mp3';
+  const encoded=(await readFile(src)).toString('base64');
+  payloads.push('<script type="application/octet-stream" data-cut="'+file+'">'+encoded+'</script>');
+  await copyFile(src,'public/audio/'+file+'.mp3');
+}
+const bundled=content.replace('<!-- quiz archive -->',()=>'<div id="quiz-audio" hidden>'+payloads.join('')+'</div>');
+// External, content-addressed textures and speech keep the first web view
+// small. The downloadable build above still embeds every file individually.
+await mkdir('public/assets',{recursive:true});
+const built=await build({
+  entryPoints:['src/styles.css','src/app.js'],assetNames:'[name]-[hash]',entryNames:'[name]-[hash]',
+  outdir:'public/assets',publicPath:'/assets',bundle:true,minify:true,target:['es2020','safari15'],
+  charset:'utf8',legalComments:'none',metafile:true,
+  loader:{'.mp3':'file','.webp':'file','.woff':'file'}
+});
+const webFiles=Object.keys(built.metafile.outputs).filter(path=>built.metafile.outputs[path].entryPoint);
+const pathFor=ext=>webFiles.find(path=>path.endsWith(ext)).slice(6);
+const oral=study?await oralCollection(true):'';
+const live=html.replace('<!-- oral collection -->',()=>oral)
+  .replace('<style>/* stylesheet */</style>','<link rel="stylesheet" href="'+pathFor('.css')+'">')
+  .replace('<script>/* app */</script>','<script src="'+pathFor('.js')+'"></script>')
+  .replace('</head>',()=>'<!-- '+(license+'\n'+three).split('--').join('—')+'-->\n</head>');
+await writeFile('public/live.html',live);
+await writeFile('public/manifest.json',JSON.stringify({
+  files:Object.keys(built.metafile.outputs).map(p=>p.slice(7)).concat(Object.keys(tracks).map(n=>'audio/'+n+'.mp3'),
+    study?['assets/stories.webp',...Array.from(oral.matchAll(/\/assets\/(oral-[a-z-]+\.mp3)/g),m=>'assets/'+m[1])]:[])
+}));
+await writeFile('public/index.html',bundled);
+if(study)await writeFile('public/study.flag','true');
+else await rm('public/study.flag',{force:true});
+console.log((study?'含乡音苑非商业长篇口述与听辨材料的学习版':'原创配音版')+'已生成 public/index.html，'+(Buffer.byteLength(bundled)/1048576).toFixed(2)+' MiB');

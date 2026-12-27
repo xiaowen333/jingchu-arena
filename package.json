@@ -1,9 +1,9 @@
 {
-  "name": "jingchu-journey",
-  "version": "7.0.0",
+  "name": "jingchu-arena",
+  "version": "8.0.0",
   "private": true,
   "type": "module",
-  "description": "荆楚大亨 · 荆楚文化大环线",
+  "description": "荆楚大亨 · 武汉话 3D 文化经营棋和 MCP 联机对战",
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:study": "node scripts/build.mjs --study",
@@ -18,12 +18,20 @@
     "test:voicebook": "npm run build && python3 tests/voicebook.py",
     "prompts": "node scripts/prompts.mjs",
     "test:city": "npm run build:study && python3 tests/city.py",
-    "test:dice3d": "npm run build:study && python3 tests/dice3d.py"
+    "test:dice3d": "npm run build:study && python3 tests/dice3d.py",
+    "mcp": "node mcp/stdio.mjs",
+    "test:arena": "node --test tests/arena*.test.mjs",
+    "build:site": "node scripts/build.mjs --study && node scripts/worker.mjs",
+    "dev": "node scripts/serve.mjs",
+    "test:online": "npm run build:study && python3 tests/arena.py"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
   },
   "dependencies": {
     "three": "0.180.0"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

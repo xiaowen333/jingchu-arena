@@ -75,7 +75,7 @@ function content(){
       <div class="city-tip" role="status"></div>
       <div class="city-info" hidden></div>
       <div class="city-experience" hidden></div>
-      <div class="toss-guide" hidden>${icon('die')}<b>松手掷骰</b></div>
+      <div class="toss-guide" hidden>${icon('die')}<b>松手甩咯</b></div>
     </div>`;
 }
 class Board3D {
@@ -164,7 +164,7 @@ class Board3D {
     return this.s.phase==='ready'||this.s.phase==='dice'&&!this.prefs.autoMove&&!this.toss;
   }
   get route(){return boardFor(this.s);}
-  get paused(){return this.dead||document.hidden||$('modal').open;}
+  get paused(){return this.dead||document.hidden||$('modal').open||$('arena').open;}
   update(s){
     const q=current(s),last=this.prior,ts=now();
     const different=!last||last.s!==s||last.size!==s.land.length;
@@ -588,7 +588,7 @@ class Board3D {
       case 'map':this.exitExtra();this.fly(this.settings.mode==='map'?follow():wide(),.698);break;
       case 'sun':{
         const next=(followTime(this.s,this.prefs)+1)%3;
-        this.api.light(next);this.hint(skyLabels[next]+' · 再点一次切换光线');
+        this.api.light(next);this.hint(skyLabels[next]+' · 再点一哈换光线');
         this.renderControls();this.invalidate();break;
       }
       case 'wide':document.body.classList.toggle('wide-world');this.renderControls();this.invalidate();break;

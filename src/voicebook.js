@@ -1,7 +1,8 @@
 // This dialog is the only part of the game with a microphone control.
 // Closing it releases the stream and discards unconfirmed takes.
 import {icon,sceneIcon,esc} from './art.js';
-import {cueGroups,validCues,recordingsReady} from './guide.js';
+import {take} from './quiz-dub.js';
+import {studioGroups as cueGroups,recordingIds as validCues,recordingsReady} from './guide.js';
 import {MAX_SECONDS,getClip,clipCount,clipDuration,commitClips,decodeClip,exportPack,importPack} from './recordings.js';
 import {playRecording,playDub} from './sound.js';
 
@@ -27,9 +28,12 @@ function downloadPack(){
   setTimeout(()=>URL.revokeObjectURL(url),7000);
 }
 
-export function mountVoicebook(dialog,prefs){
+export function mountVoicebook(dialog,prefs,wanted){
   const panel=dialog.querySelector('.studio');
   let tab=0,index=0,phase='opening',notice='',pending,stopPlayback,sample=false;
+  if(Number.isInteger(wanted)&&wanted>=0&&wanted<1500){
+    tab=wanted%5===4?9:7;index=Math.floor(wanted/5);
+  }
   let recorder,microphone,epoch=0,timer,closed=false;
   const cue=()=>cueGroups[tab][1][index];
   const recordingAvailable=window.isSecureContext&&navigator.mediaDevices?.getUserMedia&&window.MediaRecorder;
@@ -53,12 +57,12 @@ export function mountVoicebook(dialog,prefs){
     const busy=phase!=='idle',prior=getClip(c.id),audio=phase==='preview'?pending.get(c.id):prior;
     const disabled=busy?'disabled':'';
     const guide=prefs.muted?'全局已静音。返回打开声音后可以试听。':
-      !prefs.local?'已选择普通话。回到向导选择“武汉话”即可用录音。':
       !prefs.personal?'回到向导打开“优先播放家乡话录音”即可在游戏里听到。':
       !prefs.guide?'自动向导已关。打开后会在对应场合播放。':
       tab===2&&prefs.readQuiz?'自动读题时会优先读题，关闭自动读题即可听报站。':
       !recordingAvailable?'当前浏览器不能直接录音，可以选取本机的 MP3 或 WAV。':
       tab===1?'双骰报合计点数。请把点数读得简明、清楚。':'照着读，或用家乡话说。每句最多 18 秒。';
+    const builtIn=tab<7||take(c.id);
     const hasClip=audio&&['idle','preview'].includes(phase);
     panel.innerHTML=`<div class="studio-tabs" role="group" aria-label="台词类别">
       ${cueGroups.map(([label,items],i)=>`<button data-voice="tab" data-n="${i}" aria-pressed="${i===tab}" ${disabled}>${label}<small>${items.filter(v=>getClip(v.id)).length}/${items.length}</small></button>`).join('')}
@@ -69,7 +73,7 @@ export function mountVoicebook(dialog,prefs){
         <button data-voice="next" aria-label="下一句" ${disabled}>${icon('next')}</button>
       </div>
       <div class="cue-script">
-        <div>${c.place?sceneIcon(c.place):icon(tab===1?'die':'mic')}<button data-voice="sample" aria-pressed="${!!(sample&&stopPlayback)}" ${busy||prefs.muted?'disabled':''}>${icon(sample?'stop':'volume')}${sample?'停止':'听内置配音'}</button><small>${index+1} / ${list.length}</small></div>
+        <div>${c.place?sceneIcon(c.place):icon(tab===1?'die':'mic')}${builtIn?`<button data-voice="sample" aria-pressed="${!!(sample&&stopPlayback)}" ${busy||prefs.muted?'disabled':''}>${icon(sample?'stop':'volume')}${sample?'停止':'听内置配音'}</button>`:'<small>等你来配音</small>'}<small>${index+1} / ${list.length}</small></div>
         <p>“${esc(c.text)}”</p>
       </div>
       ${hasClip?`<div class="clip-inspect">

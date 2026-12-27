@@ -1,4 +1,5 @@
 // The short Foley clips are embedded in the offline edition.
+import {take,lobbyLines} from './quiz-dub.js';
 import {RATE} from './recordings.js';
 import {DUB_TEXT} from './dialect.js';
 import src from '../assets/textures.mp3';
@@ -10,8 +11,15 @@ const voices=new Set();
 export function unpack(url) {
   return Uint8Array.from(atob(url.slice(url.indexOf(',')+1)),v=>v.charCodeAt(0)).buffer;
 }
+function decode(url){
+  if(url.startsWith('data:'))return ctx.decodeAudioData(unpack(url));
+  return fetch(url).then(r=>{
+    if(!r.ok)throw Error('Audio unavailable');
+    return r.arrayBuffer();
+  }).then(bytes=>ctx.decodeAudioData(bytes));
+}
 function loadAudio(){
-  if(!loading) loading=ctx.decodeAudioData(unpack(src)).then(b=>buffer=b).catch(()=>null);
+  if(!loading) loading=decode(src).then(b=>buffer=b).catch(()=>null);
   return loading;
 }
 export function silenceEffects() {
@@ -86,7 +94,7 @@ function transitionScene(){
   }
   if(id===-1)return;
   if(!soundscape){
-    if(!pendingMix)pendingMix=ctx.decodeAudioData(unpack(scenes)).then(b=>{soundscape=b;transitionScene();}).catch(()=>null);
+    if(!pendingMix)pendingMix=decode(scenes).then(b=>{soundscape=b;transitionScene();}).catch(()=>null);
     return;
   }
   const source=ctx.createBufferSource(),gain=ctx.createGain();
@@ -151,11 +159,18 @@ export function playRecording(pcm,volume,onDone) {
 // repeated dice rolls don't leave hundreds of seconds of PCM in memory.
 const spokenBuffers=new Map();
 function decodeLine(key){
+  const parts=take(key);
+  if(parts)key=parts.file;
   let ready=spokenBuffers.get(key);
   if(ready)spokenBuffers.delete(key);
   else{
-    ready=import(`../assets/wuhan/${key}.mp3`)
-      .then(file=>ctx.decodeAudioData(unpack(file.default)));
+    if(parts) {
+      const archive=document.getElementById('quiz-audio');
+      const data=archive?Promise.resolve().then(()=>unpack(archive.querySelector('[data-cut="'+key+'"]').textContent)):
+        fetch('/audio/'+key+'.mp3').then(res=>{if(!res.ok)throw Error('No recording');return res.arrayBuffer();});
+      ready=data.then(raw=>ctx.decodeAudioData(raw));
+    }else ready=(Object.hasOwn(lobbyLines,key)?import(`../assets/arena/${key}.mp3`):import(`../assets/wuhan/${key}.mp3`))
+      .then(file=>decode(file.default));
     ready.catch(()=>{if(spokenBuffers.get(key)===ready)spokenBuffers.delete(key);});
   }
   spokenBuffers.set(key,ready);
@@ -166,7 +181,8 @@ function decodeLine(key){
 // Return a cancellation handle immediately, including during decode or resume.
 // The audio clock, not an estimated reading speed, drives the tour captions.
 export function playDub(key,volume,onDone,onError,onStart,offset=0) {
-  if(!Object.prototype.hasOwnProperty.call(DUB_TEXT,key)||document.hidden)return null;
+  const piece=take(key);
+  if(!piece&&!Object.hasOwn(lobbyLines,key)&&!Object.hasOwn(DUB_TEXT,key)||document.hidden)return null;
   unlock(true);
   if(!ctx||ctx.state==='closed')return null;
   let source,gain,closed=false,watchdog;
@@ -196,7 +212,7 @@ export function playDub(key,volume,onDone,onError,onStart,offset=0) {
     return true;
   };
   const fail=()=>{if(close(true))onError?.();};
-  watchdog=setTimeout(fail,2500);
+  watchdog=setTimeout(fail,piece?9500:2500);
   Promise.all([decodeLine(key),ctx.state==='running'?null:ctx.resume()]).then(([clip])=>{
     if(closed)return;
     if(document.hidden||ctx.state!=='running'){fail();return;}
@@ -206,16 +222,17 @@ export function playDub(key,volume,onDone,onError,onStart,offset=0) {
     source.connect(gain).connect(ctx.destination);
     source.onended=()=>{if(close(false))onDone?.();};
     const at=ctx.currentTime;
-    const from=offset>0&&offset<clip.duration?offset:0;
+    const from=piece?piece.from:offset>0&&offset<clip.duration?offset:0;
     if(from>0){
       gain.gain.setValueAtTime(0,at);
       gain.gain.linearRampToValueAtTime(volume,at+.009);
     }
-    source.start(at,from);
+    if(piece)source.start(at,from,piece.length);
+    else source.start(at,from);
     // Some mobile audio routes can disappear without an ended event. Do
     // not let a lost output device hold a move or a whole tour indefinitely.
-    watchdog=setTimeout(()=>{if(close(true))onDone?.();},(clip.duration-from)*1000+1600);
-    onStart?.(()=>ctx.currentTime-at+from,clip.duration);
+    watchdog=setTimeout(()=>{if(close(true))onDone?.();},(piece?.length??clip.duration-from)*1000+1600);
+    onStart?.(()=>ctx.currentTime-at+from,piece?.length??clip.duration);
   }).catch(fail);
   return ()=>close(true);
 }

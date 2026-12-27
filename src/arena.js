@@ -1,0 +1,299 @@
+import { esc,icon,avatar,cloud,stylePlayer } from './art.js';
+import { CHARACTERS,QUIZ } from './data.js';
+import { LENGTHS, PURSES } from './game.js';
+import { recorded } from './stories.js';
+
+const root=document.getElementById('arena');
+const activeId='jingchu.arena.seat.';
+const useKey=(code,ticket)=>{
+  try{
+    const k=activeId+code;
+    if(ticket===null)sessionStorage.removeItem(k);
+    if(ticket)sessionStorage.setItem(k,ticket);
+    return sessionStorage.getItem(k);
+  }catch{return null;}
+};
+const moveId=a=>a.type==='tick'?'walk':a.type==='roll'?
+  a.mode==='fixed'?'fixed:'+a.value:a.mode==='double'?'double':'roll':
+  a.type==='upgrade'?'upgrade:'+a.id:a.type==='choose'?'choose:'+a.value:'';
+const choices=(items,value,suffix='')=>items.map(n=>`<option value="${n}" ${n===value?'selected':''}>${n.toLocaleString('en-US')}${suffix}</option>`).join('');
+const path=()=>location.hash.match(/^#(arena|join|room)(?:\/([a-z2-9]{7}))?$/i);
+const canNetwork=()=>['http:','https:'].includes(location.protocol);
+const link=code=>location.origin+location.pathname+'#join/'+code;
+const jump=hash=>{try{history.replaceState(null,'',location.pathname+location.search+'#'+hash);}catch{}};
+const badge=(x,i,me,host)=>x?`<div class="waiting-seat ${i===me?'mine':''}" style="${stylePlayer(x.character)}">
+    ${avatar(x.character)}<span><b>${esc(x.name)}${i===me?' · 我':''}</b><small>${i===host?'房主 · ':''}${x.agent?'MCP 玩家':'真人'}</small></span>
+    <em class="${x.ready&&!x.auto?'ready':''}">${x.left?'已离桌':x.auto?'托管':x.ready?'到齐了':'等准备'}</em></div>`:
+    `<div class="waiting-seat empty">${icon('person')}<span>等个伙计</span></div>`;
+function cover(inside){
+  return `<section class="arena-art"><span class="logo" aria-label="荆楚大亨"></span>
+    <div class="arena-legend">${cloud} 武汉 · 长江大桥 ${cloud}</div></section>
+    <section class="arena-pane"><button data-lobby="close" class="arena-x" aria-label="收起">${icon('close')}</button>
+    ${inside}<div class="arena-msg" aria-live="polite"></div></section>`;
+}
+function welcome(d){
+  if(!canNetwork())return cover(`<h2 id="arena-title">联机对战</h2><p class="arena-note">你打开的是离线单机版。联机要从同一个游戏网址进，喊房主发个邀请链接来。</p>
+    <p class="arena-note">自己开桌的话，在源码目录运行 <code>npm run build:study</code> 和 <code>npm start</code>，再用浏览器打开服务地址。</p>
+    <button class="a-btn" data-lobby="close">回棋盘</button>`);
+  const join=d.tab==='join';
+  return cover(`<h2 id="arena-title">江城约局</h2>
+    <p class="arena-kicker">2–4 人联机 <i></i> 武汉话问答 <i></i> MCP 对战</p>
+    <div class="arena-tabs">
+      <button data-lobby="createTab" aria-pressed="${!join}">我来开桌</button>
+      <button data-lobby="joinTab" aria-pressed="${join}">我有桌号</button></div>
+    <form id="enter-room">
+      <label class="a-field">你叫么名字<input name="name" autocomplete="nickname" maxlength="6" value="${esc(d.name)}" placeholder="取个名，最多六个字"></label>
+      <div class="arena-pick">${CHARACTERS.map((p,i)=>`<button type="button" data-lobby="hero" data-n="${i}" title="${p.name}" aria-pressed="${d.character===i}" style="${stylePlayer(i)}">${avatar(i)}<span>${p.name}</span></button>`).join('')}</div>
+      ${join?`<label class="a-field">七位桌号<input name="code" class="a-code" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="填伙计发的桌号" value="${esc(d.code)}" required></label>
+        <p class="arena-note">选的角色有人坐了，就给你换个空位。进桌记得点准备咧。</p>`:
+       `<div class="arena-options">
+        <label>玩几轮<select name="limit">${choices(LENGTHS,d.limit,' 轮')}</select></label>
+        <label>起手金币<select name="initial">${choices(PURSES,d.initial)}</select></label>
+        <label>棋盘<select name="size">${choices([44,28],d.size,' 格')}</select></label></div>
+        <p class="arena-note">开好桌，喊伙计点链接进来，AI 也能坐一席。</p>`}
+      <button type="submit" class="a-btn">${icon(join?'person':'players')}${join?'进桌':'开一桌'}${icon('next')}</button>
+    </form>`);
+}
+function roomPanel(d,room){
+  const {code,host,seats,you,controls,status,config}=room;
+  const waiting=status==='lobby',owner=host===you;
+  const inGame=status==='playing',me=seats[you],full=seats.length>=4;
+  const started=!waiting;
+  let action=waiting?owner?'start':me.ready?'unready':'ready':owner&&!inGame?'rematch':'close';
+  const title={start:'开局咯',ready:'我准备好咧',unready:'取消准备',close:'回棋盘',rematch:'再来一局'};
+  const mcp=`请用荆楚大亨 MCP 以独立玩家身份加入桌号 ${code}。先 arena_join 入座，再用 arena_control 选 ready。每次读取 arena_view 的最新 revision 和 legal，用 arena_play 走棋、答题和经营。等别人时可用 arena_wait（若有）。玩到结算，别替我操作，也别泄露座位凭据。`;
+  if(d.confirm)return cover(`<h2 id="arena-title">要离桌么？</h2><p class="arena-note">${inGame?'离桌以后，这一局就交给电脑了，不能再接手。想歇口气，先点临时托管就行。':'离开这桌，回到自己的单机存档。'}</p>
+    <button class="a-btn" data-lobby="leave">确定离桌</button><button class="a-quiet" data-lobby="cancel">我还要玩</button>`);
+  return cover(`<h2 id="arena-title">${waiting?'等伙计上桌':inGame?'江城对局':'这盘收官了'}</h2>
+    <p class="arena-kicker">${config.size} 格 <i></i> ${config.limit} 轮 <i></i> 起手 ${config.initial.toLocaleString('en-US')} 金币</p>
+    <div class="arena-invite">
+      <div><small>桌号</small><strong>${code}</strong></div>
+      ${waiting&&!full?`<button data-lobby="copy">${icon('players')} 复制邀请</button>`:`<span>${seats.length} 人同桌</span>`}
+    </div>
+    <div class="arena-roster">${Array.from({length:started?seats.length:4},(_,i)=>badge(seats[i],i,you,host)).join('')}</div>
+    ${waiting&&!full?`<details class="arena-mcp" ${d.ai?'open':''}><summary>${icon('robot')} 请 AI 上桌 <small> MCP </small>${icon('next')}</summary>
+      <p>喊 AI 接好这边的 MCP，把邀战词发过去。等它坐下点了准备，咱们就能开局。</p>
+      <button data-lobby="ai">复制邀战词</button>
+      <p>自己架服务时，MCP 地址为 <code>${esc(location.origin)}/mcp</code>。也可运行源码里的 <code>node mcp/stdio.mjs</code>。</p>
+      <input hidden id="arena-prompt" value="${esc(mcp)}"></details>`:''}
+    <p class="arena-note">${waiting?owner?seats.length<2?'再来一个就能开局。':controls.includes('start')?'都到齐咧，就等你开局。':'等伙计点准备。':me.ready?'坐稳了，等房主开局。':'点一下准备，告诉大伙你来了。':
+      inGame?'每步有 150 秒考虑，超时电脑先帮你走。刷新页面能接着玩。':'房主可以再开一局。'}</p>
+    <div class="arena-foot">
+       <button class="a-quiet" data-lobby="confirm">离桌</button>
+       ${inGame&&!room.game.players[you].out?`<button class="a-soft" data-lobby="${me.auto?'resume':'auto'}">${me.auto?'我来接手':'临时托管'}</button>`:''}
+       <button class="a-btn" data-lobby="${action}" ${action==='start'&&!controls.includes(action)?'disabled':''}>${title[action]}${icon('next')}</button>
+    </div>`);
+}
+function unpack(packet){
+  const {game:g,you,seats,code,revision,due,controls}=packet;
+  if(!g)return null;
+  // Reconstruct just the display order for the existing offline quiz UI.
+  // The server independently scores a displayed index on the live turn.
+  const o=g.offer;
+  if(o?.options&&['visit','quiz'].includes(o.kind)){
+    const card=recorded[o.tale],quiz=card?.quiz;
+    const values=quiz?[quiz.answer,...[0,1,2].filter(i=>i!==quiz.answer)].map(i=>quiz.options[i]):QUIZ[o.q].slice(1,4);
+    o.order=o.options.map(word=>values.indexOf(word));
+  }
+  g.network={you,seats,code,revision,due,controls,mine:g.turn===you&&!seats[you].auto,question:packet.prompt};
+  return g;
+}
+
+
+export function connectArena(ui){
+  let room=null,ticket,work=false,pending=null,refreshId,retry=0,offset=0,restoring=false;
+  const d={tab:'create',character:0,name:'',initial:8000,limit:20,size:44,code:'',confirm:false,ai:false};
+  const message=(text,error=false)=>{
+    if(!root.open){if(text)ui.notify(text);return;}
+    const el=root.querySelector('.arena-msg');
+    if(!el)return;
+    el.textContent=text;el.classList.toggle('error',error);
+  };
+  function form(){
+    const el=root.querySelector('#enter-room');
+    if(!el)return;
+    const data=new FormData(el);
+    for(const key of ['initial','limit','size'])if(data.has(key))d[key]=Number(data.get(key));
+    if(data.has('name'))d.name=String(data.get('name')).trim();
+    if(data.has('code'))d.code=String(data.get('code')).trim().toUpperCase();
+  }
+  function draw(){
+    const was=root.open,prev=root.querySelector('.arena-pane')?.scrollTop??0;
+    root.innerHTML=room?roomPanel(d,room):welcome(d);
+    root.className='arena-dialog'+(room?' is-room':'');
+    if(!was){ui.pause();root.showModal();}
+    else root.querySelector('.arena-pane').scrollTop=prev;
+    const details=root.querySelector('details');
+    if(details)details.ontoggle=()=>d.ai=details.open;
+    if(retry)message('网断了，正在接回去…',true);
+    if(!was&&!room&&!restoring)ui.speak('table');
+  }
+  function hide(){
+    if(root.open){root.close();root.replaceChildren();ui.resume();}
+    d.confirm=false;
+    if(!room&&path())jump('play');
+  }
+  function forget(){
+    const code=room?.code||d.code;
+    if(code)useKey(code,null);
+    clearTimeout(refreshId);
+    pending?.abort();pending=null;
+    room=ticket=null;retry=0;restoring=false;d.confirm=d.ai=false;
+    document.body.classList.remove('online','arena-offline');
+    jump('play');hide();ui.exit();
+  }
+  async function post(payload,signal){
+    const res=await fetch('/api/arena',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload),cache:'no-store',credentials:'same-origin',signal});
+    if(!res.headers.get('content-type')?.includes('application/json'))
+      throw new Error('连不上对战服务，检查一哈游戏网址。');
+    const value=await res.json();
+    if(!res.ok)throw Object.assign(new Error(value.message),{code:value.code,status:res.status});
+    return value;
+  }
+  function schedule(immediate=false){
+    clearTimeout(refreshId);
+    if(!room||work)return;
+    const remain=room.due?room.due-Date.now()-offset+40:Infinity;
+    const delay=document.hidden?5000:room.status==='lobby'?1200:room.status==='done'?2400:
+      room.you===room.game.turn?1700:700;
+    refreshId=setTimeout(()=>request('view'),immediate?16:retry?Math.min(12000,650*2**retry):Math.max(90,Math.min(delay,remain)));
+  }
+  function apply(packet,op){
+    const previous=room;
+    offset=packet.serverTime-Date.now();
+    if(packet.same||previous&&packet.revision<=previous.revision)return;
+    room=packet;
+    if(!previous){
+      ticket=room.ticket||ticket;delete room.ticket;
+      d.code=room.code;
+      useKey(room.code,ticket);
+      jump('room/'+room.code);
+      document.body.classList.add('online');
+      ui.enter();
+    }
+    if(room.status==='lobby'){
+      if(previous?.game)ui.reset();
+      if(!previous||previous.game||root.open)draw();
+      else ui.status(room);
+      if(!previous)ui.speak(op==='create'?'made':op==='join'?'join':'back');
+      else if(op==='ready'&&!room.controls.includes('start'))ui.speak('wait');
+      else if(room.seats.filter(s=>s.agent).length>previous.seats.filter(s=>s.agent).length)ui.speak('agent');
+      return;
+    }
+    const first=!previous?.game;
+    if(first||op==='resume'||op==='auto'||room.status==='done'&&previous?.status!=='done')hide();
+    else if(root.open)draw();
+    const g=unpack(room);
+    ui.update(g,room,previous,op,first);
+    if(first&&g.phase==='ready')ui.speak(previous?'ready':'back');
+  }
+  async function request(op,extra={}){
+    const quiet=op==='view'&&!restoring;
+    if(work)return;
+    if(op==='view'&&pending)return;
+    if(!quiet){work=true;root.setAttribute('aria-busy','true');}
+    clearTimeout(refreshId);
+    pending?.abort();
+    const controller=pending=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),9000);
+    let sync=false;
+    try{
+      const value=await post({op,code:room?.code||d.code||undefined,ticket,revision:room?.revision,...extra},controller.signal);
+      if(controller!==pending)return;
+      if(retry){message('接上了，接到搞。');document.body.classList.remove('arena-offline');}
+      retry=0;restoring=false;
+      if(op==='leave'){forget();ui.speak('leave');return;}
+      apply(value,op);
+    }catch(err){
+      if(controller!==pending)return;
+      if(['MISSING','SEAT'].includes(err.code)&&op!=='join'){
+        forget();d.tab='join';draw();message(err.message,true);return;
+      }
+      if(err.code==='STALE'){sync=true;message(err.message,true);}
+      else if(err.code)message(err.message,true);
+      else if(room){
+        retry++;
+        document.body.classList.add('arena-offline');
+        if(retry===1)message('网有点卡，等一哈自动接回去。',true);
+      }else{
+        if(!root.open)draw();
+        message('对战服务还没接上。检查一哈网络和游戏网址。',true);
+      }
+    }finally{
+      clearTimeout(timer);
+      if(pending===controller)pending=null;
+      if(!quiet){work=false;restoring=false;root.removeAttribute('aria-busy');}
+      if(!pending)schedule(sync);
+    }
+  }
+  function open(){
+    if(!room){
+      const m=path();
+      if(m?.[2]){d.code=m[2].toUpperCase();d.tab='join';}
+      if(!root.open&&canNetwork()&&m?.[2]&&useKey(d.code)){
+        ticket=useKey(d.code);restoring=true;request('view');return;
+      }
+      if(canNetwork()&&!m)jump('arena');
+    }
+    d.confirm=false;draw();
+  }
+  async function copy(text){
+    try{
+      await navigator.clipboard.writeText(text);
+    }catch{
+      const field=document.createElement('textarea');
+      field.value=text;field.readOnly=true;
+      root.querySelector('.arena-pane').append(field);field.select();
+      try{if(!document.execCommand('copy'))throw new Error();}
+      catch{message('选中这段话，长按或按复制。');return;}
+      field.remove();
+    }
+    message('复制好了，发给伙计就行。');
+  }
+  function dismiss(){
+    if(room&&!room.game){d.confirm=!d.confirm;draw();return;}
+    hide();
+  }
+  root.addEventListener('cancel',e=>{e.preventDefault();if(!work)dismiss();});
+  root.addEventListener('click',e=>{
+    const button=e.target.closest('button[data-lobby]');
+    if(!button||button.disabled||work)return;
+    ui.unlock();form();
+    const action=button.dataset.lobby;
+    switch(action){
+      case 'close':dismiss();return;
+      case 'createTab':case 'joinTab':d.tab=action==='joinTab'?'join':'create';draw();return;
+      case 'hero':d.character=Number(button.dataset.n);
+        root.querySelectorAll('[data-lobby=hero]').forEach(b=>b.setAttribute('aria-pressed',b===button));
+        return;
+      case 'confirm':case 'cancel':d.confirm=action==='confirm';draw();return;
+      case 'copy':copy(link(room.code));return;
+      case 'ai':copy(root.querySelector('#arena-prompt').value);return;
+      default:request(action);
+    }
+  });
+  root.addEventListener('submit',e=>{
+    e.preventDefault();if(work||room)return;
+    ui.unlock();form();
+    if(d.tab==='join'&&useKey(d.code)){
+      ticket=useKey(d.code);restoring=true;request('view');return;
+    }
+    ticket=undefined;
+    const {name,limit,character,size,initial}=d;
+    request(d.tab,{name:name||CHARACTERS[character].name,character,limit,size,initial});
+  });
+  const onReconnect=()=>{if(!document.hidden)schedule(true);};
+  window.addEventListener('online',onReconnect);
+  document.addEventListener('visibilitychange',onReconnect);
+  return {
+    open,hash:()=>!!path(),get active(){return !!room;},get modal(){return root.open||restoring;},
+    get current(){return room;},
+    play(action){
+      if(work||!room)return;
+      const move=moveId(action);
+      if(!room.legal.some(option=>option.id===move))return ui.notify('莫急，等轮到你再来。');
+      request('play',{move});
+    }
+  };
+}

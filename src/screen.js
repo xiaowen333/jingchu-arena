@@ -36,12 +36,14 @@ function initBoard(route) {
 const fill=(el,content)=>{
   if(el._content!==content){el.innerHTML=content;el._content=content;}
 };
-function tools(prefs) {
+function tools(prefs,s) {
+  const invite=s.network?'牌桌':'联机';
   fill($('tools'),`<button class="tool chart-switch" data-action="world" title="${prefs.world?'切换到平面棋盘':'进入立体棋盘'}" aria-label="${prefs.world?'切换到平面棋盘':'进入立体棋盘'}">${icon(prefs.world?'map':'cube')}<span>${prefs.world?'平面':'3D 棋盘'}</span></button>
     <button class="tool round-tool" data-action="muted" title="${prefs.muted?'恢复声音':'全局静音'}" aria-label="${prefs.muted?'恢复声音':'全局静音'}" aria-pressed="${prefs.muted}">${icon(prefs.muted?'muted':'volume')}</button>
     <button class="tool round-tool" data-action="settings" title="游戏设置" aria-label="游戏设置">${icon('settings')}</button>
     <button class="tool" data-action="rules" aria-label="游戏规则">${icon('book')}<span>游戏规则</span></button>
-    <button class="tool teal-tool" data-action="setup" aria-label="新对局">${icon('restart')}<span>新对局</span></button>`);
+    ${s.network?'':`<button class="tool teal-tool" data-action="setup" aria-label="新对局">${icon('restart')}<span>新对局</span></button>`}
+    <button class="tool arena-tool" data-action="arena" aria-label="${s.network?'联机牌桌':'联机对战'}">${icon('players')}<span>${invite}</span></button>`);
 }
 function drawCell(s,b) {
   const cell=cells[b.id], site=s.land[b.id], p=current(s);
@@ -69,19 +71,20 @@ function roster(s) {
     <button data-action="rank" class="minor" aria-label="资产排行">${icon('trophy')}<span>资产排行</span>${icon('next','chev')}</button></div>
     <div class="roster count-${s.players.length}">${s.players.map((p,i)=>{
       const active=s.phase!=='done'&&s.turn===i&&!p.out;
-      const tag=p.bot?'电脑':multi?'玩家'+(i+1):'你';
+      const seat=s.network?.seats[i];
+      const tag=seat?(seat.auto?'托管':i===s.network.you?'你':seat.agent?'MCP':'真人'):p.bot?'电脑':multi?'玩家'+(i+1):'你';
       const lots=owns(s,i).length;
       return `<button class="player ${active?'selected':''} ${p.out?'eliminated':''}" data-action="player" data-value="${i}" style="${stylePlayer(p.character)}" aria-label="${esc(p.name)}，${tag}，持有 ${p.cash} 金币，${lots} 处地盘，查看资产">
         ${avatar(p.character)}
         <span class="p-details"><span class="p-name"><strong>${esc(p.name)}</strong><span class="role ${p.bot?'':'self'}">${tag}</span></span>
           <span class="stats">${coins(p.cash)}<span class="plots">${icon('home')}${lots}</span></span></span>
-        <span class="p-state">${p.out?'已出局':active?'<span class="now">行动中</span>':icon('next')}</span>
+        <span class="p-state">${p.out?'出局了':active?'<span class="now">在走咧</span>':icon('next')}</span>
       </button>`;
     }).join('')}</div>`;
 }
 function pouch(s) {
-  const who=manyHumans(s)?s.turn:0;
-  const name=who===0&&!manyHumans(s)?'我的道具':'随身道具';
+  const who=s.network?.you??(manyHumans(s)?s.turn:0);
+  const name=s.network||who===0&&!manyHumans(s)?'我的道具':'随身家当';
   return `<div class="panel-title"><h2>${icon('bag')}${name}</h2><button class="minor item-help" data-action="items" aria-label="道具说明">${icon('help')}</button></div>
     <div class="cards">${ITEMS.map((a,i)=>{
       const quantity=s.players[who].items[i];
@@ -101,14 +104,21 @@ function actionZone(s,trip,prefs) {
   const route=boardFor(s);
   const p=current(s), name=esc(p.name);
   const player=p.bot||manyHumans(s)?name:'你';
-  if(s.phase==='done') return `<div class="main-action"><button class="roll" data-action="result">${icon('trophy')}查看结算</button></div>`;
+  if(s.phase==='done') return `<div class="main-action"><button class="roll" data-action="result">${icon('trophy')}看结果</button></div>`;
+  if(s.network&&!s.network.mine&&['ready','choose'].includes(s.phase)){
+    const actor=s.network.seats[s.turn];
+    const task={festival:'在打节拍',visit:'在答题',quiz:'在答题',buy:'在看地价',rail:'在选路线',gift:'在挑锦囊'}[s.offer?.kind];
+    const phrase=actor.auto?'电脑在托管':s.phase==='ready'?'在想么样走':task||'在出招咧';
+    return `<div class="turn-feedback net-wait">${avatar(p.character)}<div><strong>${name} · ${phrase}</strong>
+      <span>${s.network.seats[s.network.you].auto?'点牌桌可接手':'等一哈，轮到你会提醒'}</span></div></div>`;
+  }
   if(s.phase==='ready' && !p.bot) {
     const improve=route.some(b=>canUpgrade(s,b.id));
-    const label=manyHumans(s)?'玩家 '+(s.turn+1)+' · '+name+' 行动':'轮到你了';
+    const label=s.network?'轮到你咧 · '+name:manyHumans(s)?'玩家 '+(s.turn+1)+' · '+name+' 行动':'轮到你咧';
     return `<div class="main-action">
       <div class="turn-label"><i></i>${label}<i></i></div>
-      <button class="roll" data-action="roll" title="${prefs.world?'点按或向上滑动掷骰子':'掷骰子'}" aria-label="掷骰子" aria-keyshortcuts="Space">
-        ${dieIcon}<span>掷骰子</span>
+      <button class="roll" data-action="roll" title="${prefs.world?'点一哈，或者往上甩骰子':'掷骰子'}" aria-label="掷骰子" aria-keyshortcuts="Space">
+        ${dieIcon}<span>甩骰子</span>
       </button></div>
       <div class="corner-tools">
         <button class="guide-pick" data-action="speech" aria-label="向导与声音">${icon(prefs.muted?'muted':'volume')}语音向导</button>
@@ -116,14 +126,14 @@ function actionZone(s,trip,prefs) {
       </div>
       <button class="scene-pick" data-action="scenes" aria-label="切换风物画卷">${icon('picture')}${SCENES[sceneIndex(s,prefs)].name}${icon('next')}</button>`;
   }
-  if(s.phase==='choose'&&!p.bot) return `<div class="main-action"><div class="turn-label">${route[p.pos].name}</div><button class="roll" data-action="choice">${icon('next')}继续选择</button></div>`;
+  if(s.phase==='choose'&&!p.bot) return `<div class="main-action"><div class="turn-label">${route[p.pos].name}</div><button class="roll" data-action="choice">${icon('next')}接到选</button></div>`;
   if(trip?.total) {
     const {kind,total,done,to,from}=trip;
     const preview=s.phase==='dice';
     const rolled=kind==='dice';
     const title=rolled?player+'掷出 '+diceText(s.dice)+' 点':player+'因机遇额外前进 '+total+' 格';
     const result=rolled?s.dice.map(n=>'<div class="die-wrap settled">'+face(n)+'</div>').join(''):avatar(p.character);
-    const waiting=preview && !p.bot && !prefs.autoMove;
+    const waiting=preview && !p.bot && (s.network?s.network.mine:!prefs.autoMove);
     return `<div class="rolling ${preview?'roll-preview':'journey'}" data-from="${from}" data-to="${to}" data-distance="${total}">
       <div class="dice" aria-hidden="true">${result}</div>
       <div class="note-pill"><strong>${title}</strong>
@@ -131,7 +141,7 @@ function actionZone(s,trip,prefs) {
       </div>${waiting?`<button class="roll advance" data-action="advance" aria-keyshortcuts="Space"><span>前进 ${total} 格</span>${icon('next')}</button>`:''}</div>`;
   }
   let note='', title='';
-  if(s.phase==='ready') {title=name+' 正在行动';}
+  if(s.phase==='ready') {title=name+' 在出招咧';}
   if(s.phase==='walk'||s.phase==='land') {
     title=trip?.kind==='rail'?player+'乘高铁直达'+route[p.pos].name:
       s.phase==='walk'?'机遇加走，还剩 '+s.steps+' 格':player+'抵达'+route[p.pos].name;
@@ -162,11 +172,11 @@ export function render(s,prefs) {
   const moving=!prefs.reduce && lastFrame?.game===s && lastFrame.phase==='walk' &&
     lastFrame.player===s.turn && current(s).pos===(lastFrame.pos+1)%route.length;
   const before=moving&&!prefs.world?document.querySelector('.token.leading')?.getBoundingClientRect():null;
-  tools(prefs);
+  tools(prefs,s);
   document.body.classList.toggle('reduce',prefs.reduce);
   document.documentElement.style.setProperty('--tempo',prefs.speed*(current(s).bot?BOT_TEMPO:1));
   fill($('round'),`${cloud}<span class="counter">第 <b>${s.round}</b><em>/</em><span>${s.limit}</span> 轮</span>${cloud}`);
-  const who=manyHumans(s)?s.turn:0;
+  const who=s.network?.you??(manyHumans(s)?s.turn:0);
   const prints=s.players[who].stamps?.length||0;
   $('map-tools').classList.toggle('in-play',!['ready','done'].includes(s.phase)||current(s).bot);
   fill($('map-tools'),`<button data-action="album" data-value="${who}">${icon('book')}荆楚图鉴 ${route===BOARD?`<b>${prints}/${ALBUM.length}</b>`:''}</button>
@@ -190,7 +200,7 @@ export function render(s,prefs) {
   fill($('turn'),actionZone(s,trip,prefs));
   const old=$('fast');
   if(current(s).bot&&s.phase!=='done') {
-    if(!old) $('scenery').insertAdjacentHTML('beforeend','<button class="fast" id="fast" data-action="fast" aria-label="快进电脑回合">'+icon('fast')+'快进</button>');
+    if(!old) $('scenery').insertAdjacentHTML('beforeend','<button class="fast" id="fast" data-action="fast" aria-label="电脑走快点">'+icon('fast')+'快进</button>');
   } else old?.remove();
   fill($('company'),roster(s));
   if(!prefs.reduce && lastFrame?.game===s) {

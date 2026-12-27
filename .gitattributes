@@ -1,0 +1,5 @@
+# Excel-compatible CSV with a UTF-8 BOM and CRLF on checkout.
+*.csv text eol=crlf
+*.mp3 binary
+*.woff binary
+*.webp binary

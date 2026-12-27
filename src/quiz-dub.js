@@ -1,0 +1,43 @@
+// Each question, answer option and post-answer fact is independently
+// addressable. No inferred speech, numeric answer order or dynamic user text.
+import times from '../assets/quiz/times.json' with {type:'json'};
+import lobby from '../assets/arena/lines.json' with {type:'json'};
+import { QUIZ } from './data.js';
+import { getClip } from './recordings.js';
+export const lobbyLines=lobby;
+export const keyFor=(id,index)=>'card'+id+'_'+index;
+export const take=(key)=>{
+  const m=/^card(\d{1,3})_([0-4])$/.exec(key);
+  if(!m)return null;
+  const file='c'+m[1];
+  const piece=times[file]?.[m[2]];
+  return piece?{file,from:piece[0],length:piece[1]}:null;
+};
+export const voiced=QUIZ.flatMap((_,id)=>times['c'+id]?.every(Boolean)?[id]:[]);
+export const extras=[
+  ['联机',Object.entries(lobby).map(([id,[name,text]])=>({id,name,text}))],
+  ['读题',QUIZ.map(([text],q)=>({id:keyFor(q,0),name:text,text}))],
+  ['选项',QUIZ.flatMap((row,q)=>row.slice(1,4).map((text,i)=>({
+    id:keyFor(q,i+1),name:'第 '+(q+1)+' 题 · '+text,text
+  })))],
+  ['解题',QUIZ.map((row,q)=>({id:keyFor(q,4),name:'第 '+(q+1)+' 题 · '+row[1],text:row[4]}))]
+];
+export const extraText=Object.fromEntries(extras.flatMap(([,rows])=>rows.map(c=>[c.id,c.text])));
+export function speakable(spec,prefs,manual=false){
+  if(!spec||!Number.isInteger(spec.question))return [];
+  const canRead=id=>prefs.personal&&getClip(id)?'human':
+    prefs.dub&&(manual||prefs.voices!=='only')&&take(id)?'ai':'';
+  const entry=(i,slot=-1)=>{
+    const key=keyFor(spec.question,i),source=canRead(key);
+    return source&&{key,slot,source};
+  };
+  if(spec.id==='detail'){
+    const fact=entry(4);
+    return [fact||entry(1)].filter(Boolean);
+  }
+  const head=entry(0);
+  const answers=spec.order.map((index,slot)=>entry(1+index,slot));
+  // Don't read a subset of the choices. Pauses or omissions can give away
+  // the answer, and would no longer match what the player sees.
+  return [head,...(answers.every(Boolean)?answers:[])].filter(Boolean);
+}

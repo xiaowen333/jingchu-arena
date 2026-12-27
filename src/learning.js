@@ -1,3 +1,4 @@
+import {voiced} from './quiz-dub.js';
 import {QUIZ, BOARD} from './data.js';
 import {THEMES,TOPIC,LESSONS,HEARING,topicCards,AT_STOP} from './curriculum.js';
 import {icon,sceneIcon} from './art.js';
@@ -28,12 +29,12 @@ function shuffle(data) {
   }
   return deck;
 }
-const titleFor=key=>key==='all'?'荆楚小测':key==='review'?'错题重温':
+const titleFor=key=>key==='voiced'?'武汉话听题局':key==='all'?'荆楚小测':key==='review'?'错题重温':
     THEMES[key]?.[0]||EXHIBITS.find(x=>x.key===key)?.name;
 export function beginStudy(key,observation) {
   const review=key==='review';
   const place=typeof key==='string'&&key.startsWith('stop-')&&key.slice(5);
-  const source=place?AT_STOP[place]:key==='all'?all:review?missed():THEMES[key]?topicCards(key):LESSONS[key];
+  const source=place?AT_STOP[place]:key==='voiced'?voiced:key==='all'?all:review?missed():THEMES[key]?topicCards(key):LESSONS[key];
   if(!source?.length) return null;
   const old=recent.get(key)||[];
   const weight=i=>(old.includes(i)?3:0)+(progress[i]===0?0:progress[i]===-1?1:2);
@@ -78,13 +79,14 @@ export function soundClue(q,prefs,answered=false){
 export function schoolHTML(){
   const total=mastered(all),wrong=missed().length;
   return ['荆楚文化问答',`<div class="study-banner">
-    <div><b>已掌握 <strong>${total}</strong> / ${QUIZ.length} 题</b><p>每组 5 题 · 答后看故事</p></div>
+    <div><b>已掌握 <strong>${total}</strong> / ${QUIZ.length} 题</b><p>一把 5 题 · 答完听故事</p></div>
     <button class="btn primary" data-action="start-study" data-value="all">随机挑战${icon('next')}</button>
     </div>
     <button class="hearing-entry" data-action="start-study" data-value="8">
       ${icon('volume')}<b>听声识荆楚</b><span>听音效猜风物</span><small>${mastered(LESSONS.hearing)}/${LESSONS.hearing.length}</small>${icon('next')}
     </button>
-    <div class="study-title"><b>挑个感兴趣的主题</b>
+    <button class="hearing-entry voiced-entry" data-action="start-study" data-value="voiced">${icon('mic')}<b>武汉话听题局</b><span>AI 试配 · 每把五题</span><small>${mastered(voiced)}/${voiced.length}</small>${icon('next')}</button>
+    <div class="study-title"><b>想答哪一门？</b>
       <button data-action="start-study" data-value="review" ${wrong?'':'disabled'}>${icon('restart')}错题重温 <strong>${wrong}</strong></button></div>
     <div class="theme-grid">${THEMES.slice(0,8).map(([name,hint],key)=>{
       const ids=topicCards(key),ok=mastered(ids);
@@ -96,19 +98,19 @@ export function schoolHTML(){
       </button>`;
     }).join('')}</div>
     ${hasStories?`<button data-action="oral" class="hear-origin extra-oral">${icon('volume')}武汉人自己讲 · 6 道原声听辨题${icon('next')}</button>`:''}
-    <p class="caption">练习不影响对局金币。这里记录本机上次作答的结果，错题答对后会移出错题本。</p>`];
+    <p class="caption">这里练习不扣对局的金币。错题在本机给你记到，下回答对了就划掉。</p>`];
 }
 function ended(run) {
   const correct=run.items.filter(c=>!c.order[c.selection]).length;
   const another=run.key==='review'&&!missed().length?'all':run.key;
   return [run.title,`<div class="scorecard">
     ${icon('trophy')}<strong>答对 ${correct} / ${run.items.length} 题</strong>
-    <h3>${correct===run.items.length?'全答对了，蛮扎实！':'带着新故事继续出发'}</h3>
+    <h3>${correct===run.items.length?'全答对了，蛮扎实！':'冇得事，再来一把！'}</h3>
     </div><div class="study-summary">${run.items.map(c=>`<div class="${c.order[c.selection]?'miss':'hit'}">
       ${icon(c.order[c.selection]?'close':'check')}<span>${QUIZ[c.id][0]}<b>${QUIZ[c.id][1]}</b></span>
     </div>`).join('')}</div>
     <div class="actions"><button class="btn soft" data-action="back">返回</button>
-    <button class="btn primary" data-action="again" data-value="${another}">${another==='review'?'重温错题':another===run.key?'再来一组':'随机挑战'}${icon('next')}</button></div>`];
+    <button class="btn primary" data-action="again" data-value="${another}">${another==='review'?'重温错题':another===run.key?'再来一把':'随机挑战'}${icon('next')}</button></div>`];
 }
 export function studyHTML(run,readButton='',prefs={}) {
   const {title,index,items}=run;
@@ -126,6 +128,6 @@ export function studyHTML(run,readButton='',prefs={}) {
       <i>${'甲乙丙'[i]}</i><strong>${q[option+1]}</strong>
       ${kind?icon(kind==='hit'?'check':'close'):!answered?icon('next'):''}</button>`;
     }).join('')}</div>
-    ${answered?`<div class="explain ${correct?'hit':'miss'}" role="status"><b>${correct?'答对了！':'正确答案是「'+q[1]+'」'}</b><p>${q[4]}</p></div>
-      <div class="actions">${run.place?`<button class="btn soft" data-action="back">回到景点</button><button class="btn primary" data-action="again" data-value="${run.key}">再来一题${icon('next')}</button>`:`<button class="btn primary" data-action="next-study">${index+1===items.length?'查看成绩':'下一题'}${icon('next')}</button>`}</div>`:''}`];
+    ${answered?`<div class="explain ${correct?'hit':'miss'}" role="status"><b>${correct?'答对咧！':'正确答案是「'+q[1]+'」'}</b><p>${q[4]}</p></div>
+      <div class="actions">${run.place?`<button class="btn soft" data-action="back">回到景点</button><button class="btn primary" data-action="again" data-value="${run.key}">再来一题${icon('next')}</button>`:`<button class="btn primary" data-action="next-study">${index+1===items.length?'看一哈成绩':'下一题'}${icon('next')}</button>`}</div>`:''}`];
 }
