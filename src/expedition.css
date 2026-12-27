@@ -1,0 +1,194 @@
+/* Three-dimensional play field. The same buttons remain responsible for all
+   rules, turns and keyboard operations in either view. */
+body.world .board{display:block;position:relative;isolation:isolate;overflow:hidden;border-radius:1.1cqw;background:linear-gradient(#7fc5db,#f9f2cf 40%,#327b78)}
+body.world .scenery{position:absolute;inset:0;border-radius:inherit;background-image:none;box-shadow:none;background:transparent;pointer-events:none;z-index:4}
+body.world .scenery :is(.petals,.water,.inlay),body.world .scenery:after{display:none}
+body.world .scenery .fast{pointer-events:auto}
+body.world .turn{padding-bottom:max(2.94cqh,11px)}
+body.world .main-action{gap:5px}
+body.world .turn-label{font-size:clamp(12px,min(1.46cqw,2.1cqh),21px);padding:.43em 1em;background:#104943f5;color:#ffe8aa}
+body.world .roll{font-size:clamp(22px,min(3.61cqw,5.05cqh),49px);min-width:6.37em;box-shadow:0 0 0 .045em #a54817,0 .135em 0 .04em #8b2710,0 .2em 0 .03em #eca238,0 .32em .54em .06em #062c2a99,inset 0 .08em .16em .03em #ff9966,inset 0 -.09em .1em #aa2316}
+body.world .advance.roll{font-size:clamp(15px,min(2.22cqw,3.43cqh),31px);height:2.16em}
+.city,.city-view,.city-view canvas,.city-hud,.city-shade{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.city{--action:clamp(12px,min(1.47cqw,2.22cqh),19px);--rim:#fcdb96;--sea:#103e39f2}
+.city-view{background:radial-gradient(at 40% 50%,#fcf2d2,#bdded7 37%,#287c7e);touch-action:none}
+.city-view:not(.loaded):before{position:absolute;inset:0;display:grid;place-items:center;content:"江城入画";font:400 5.3cqw var(--brush);color:#14544c}
+.city-view canvas{display:block;user-select:none;touch-action:none;cursor:grab}
+.city-view canvas:active{cursor:grabbing}
+.city-view canvas:focus-visible{outline:2px solid #ffd884;outline-offset:-4px}
+.city-shade{pointer-events:none;box-shadow:inset 0 0 0 1.6px #f6d592d9;background:linear-gradient(#082e351f 0,transparent 16%,transparent 80%,#113c4654)}
+.city-hud{z-index:3;pointer-events:none;user-select:none;font-size:var(--action)}
+.city-hud button{pointer-events:auto;font-weight:750}
+.city-hud button:focus-visible{outline-color:#e88b29;outline-offset:1px}
+.city-controls,.city-fun{position:absolute;display:flex;gap:.59em}
+.city-controls{flex-direction:column;right:1.67cqw;top:49.5%;transform:translate(0,-50%);align-items:flex-end}
+.city-controls button,.city-fun button,.city-info button,.river-back{border:1px solid #fcd697d9;box-shadow:0 .14em .36em #13231c4d,0 0 0 1px #63360c27,inset 0 0 0 .11em #ffffff1c;background:linear-gradient(#164e4cec,#103c36f2);color:#fff6df}
+.city-controls button{position:relative;border-radius:50%;width:2.67em;height:2.67em;padding:0}
+.city-controls button .icon{width:1.44em;height:1.44em}
+.city-controls button span{position:absolute;right:112%;padding:.28em .52em;white-space:nowrap;color:#fff9df;border-radius:1.1em;background:#143a37d6;text-shadow:0 1px 1px #10322b;font-size:.83em}
+.city-controls button[aria-pressed=true]{background:linear-gradient(#ffdd80,#efa842);color:#693016;border-color:#fff8d5}
+.city-controls button:hover,.city-fun button:hover,.city-info button:hover{filter:brightness(1.16)}
+.city-fun{left:1.93cqw;top:calc(3.02cqw + 2.65em);flex-direction:column;align-items:flex-start}
+.city-fun button{font-size:.956em;gap:.45em;min-height:2.57em;padding:.51em .99em;border-radius:90px}
+.city-fun button:first-child{background:linear-gradient(#cc5430,#a4341a);color:#fff8db;border-color:#ffe096}
+.city-fun button .icon{color:#ffdd85}
+.city-tip{position:absolute;left:50%;top:16%;transform:translateX(-50%);padding:.55em 1.1em;color:#fff9df;max-width:87%;width:max-content;background:#133f3bec;border-radius:18px;border:1px solid var(--rim);text-align:center}
+.city-tip:empty{display:none}
+.city-cross,.city-landmarks{position:absolute;inset:0;pointer-events:none}
+body.world .map-tools{inset:1.74cqw 1.8cqw auto;gap:.74cqw;flex-direction:row;align-items:center}
+body.world .map-tools button{font-size:clamp(12px,min(1.47cqw,2.22cqh),19px);min-height:2.65em;padding:.44em .94em}
+body.world .map-tools .culture-tools{display:contents}
+body.world .map-tools .culture-tools button{padding:.44em .94em}
+body.world .map-tools .culture-tools button:last-child{margin-left:auto}
+body.world .board .cell:not(.mapped){display:none}
+body.world .board .cell.mapped{position:absolute;display:flex;top:var(--sy);left:var(--sx);translate:-50% -50%;transform:none;border:none;box-shadow:none;background:none;gap:0;padding:0;width:max-content;height:auto;border-radius:.65em;z-index:2;flex-direction:column;isolation:auto;font-size:clamp(12px,min(1.52cqw,2.23cqh),21px);overflow:visible;color:#3e2718;line-height:1.18;cursor:pointer}
+body.world .board .cell:before,body.world .board .cell>*:not(.city-chip){display:none}
+body.world .city-chip{align-items:center;justify-content:center;display:flex;flex-direction:column;gap:.13em;padding:.31em .75em;text-align:center;font-weight:700;white-space:nowrap;letter-spacing:.012em;text-shadow:0 1px 0 #fff9;color:#3a2a1d}
+body.world .city-chip .coins{font:700 .926em/1 var(--numbers);color:#744812}
+body.world .city-chip em{font:600 .78em/1.18 var(--sans);display:flex;align-items:center;gap:.2em;color:white;text-shadow:none;background:var(--owner);padding:.16em .38em;border-radius:.53em}
+body.world .cell:not(.place) .city-chip{font-family:var(--brush);font-weight:400;font-size:1.15em}
+body.world .cell:is(.occupied,[data-upcoming]) .city-chip,
+body.world .cell:hover .city-chip,body.world .cell:focus-visible .city-chip,
+body.world .board[data-view=map] .cell.label .city-chip{color:#193f38;background:linear-gradient(#fffae5,#ffedbf);text-shadow:none;border:1px solid #ac742f;border-radius:.66em;box-shadow:inset 0 0 0 1px #fff9e2,0 2px 5px #36301455}
+body.world .cell:is(.occupied,[data-upcoming]) .city-chip{flex-direction:row;font-size:.858em}
+body.world .cell.active .city-chip,body.world .cell.destination .city-chip{background:linear-gradient(#a93118,#b63820);color:white;border:1px solid #ffec9e;box-shadow:inset 0 0 0 1px #d88735,0 .11em .4em #33190166;font-size:.967em}
+body.world .cell.active .coins,body.world .cell.destination .coins{color:#ffdb8b}
+body.world .cell.mini .city-chip{font-size:0;background:#ffedbb;border:1px solid #b78b46;box-shadow:0 0 0 1px #fae4a9;width:10px;height:10px;border-radius:50%}
+body.world .cell.mini{padding:5px!important}
+body.world .cell.mini.occupied .city-chip{background:#ae2d17}
+body.world .cell.mini .city-chip *{display:none}
+body.world .board[data-view=map] .cell.label .city-chip{font:600 .876em/1.2 var(--sans);padding:.32em .55em}
+body.world .board[data-view=map] .turn-label{display:none}
+body.world .board[data-view=map] .roll:not(.advance){font-size:clamp(16px,min(2.96cqw,4.21cqh),33px)}
+body.world .board[data-view=map] .cell.label.active .city-chip{background:#bf4022;color:#fff7dc}
+body.world .board[data-view=map] .cell.label .city-chip :is(.coins,em){display:none}
+body.world .cell:is([data-step],[data-upcoming]):after{left:50%;top:0;translate:-50% -104%;font-size:clamp(12px,1.28cqw,17px)}
+body.world .cell.active[data-step]:after{left:0;top:50%;translate:-86% -50%}
+body.world .board[data-view=map] .cell:is([data-step],[data-upcoming]):after{top:50%;translate:-50% -50%}
+body.world .board[data-view=map] .cell:is(.destination,.active):after{left:0;translate:-86% -50%}
+body.world .rolling{top:auto;bottom:max(12px,4.33cqh);height:auto;flex-direction:row;gap:1.17em;padding:0;background:none;filter:drop-shadow(0 .22em .38em #1f332663);z-index:5}
+body.world .rolling .note-pill{font-size:clamp(12px,min(1.64cqw,2.25cqh),22px);min-height:3.5em;max-width:46cqw;border-radius:1.12em;white-space:normal;text-align:center}
+body.world .die-wrap{--a:clamp(36px,min(6cqw,9.6cqh),95px)}
+body.world .dice{gap:1cqw}
+body.world .corner-tools{bottom:2.39cqh;left:1.75cqw}
+body.world .corner-tools>button,body.world .scene-pick{font-size:clamp(12px,min(1.44cqw,2.22cqh),18px);padding:.56em 1em;min-height:2.57em}
+body.world .scene-pick{bottom:2.39cqh;right:1.75cqw}
+.city-info{position:absolute;bottom:3%;left:50%;translate:-50% 0;display:flex;align-items:center;gap:1.5em;width:max-content;max-width:96%;background:linear-gradient(141deg,#123f3dfc,#0f3632f2);border:1px solid #f6d282;border-radius:1.22em;color:#fff8da;padding:.91em 1.12em;box-shadow:0 .32em .92em #1f231966}
+.place-heading{min-width:7em;text-align:left}
+.place-heading small,.place-heading b{display:block;white-space:nowrap}
+.place-heading small{font-size:.9em;color:#ffc977}
+.place-heading b{font:400 1.83em/1.21 var(--brush)}
+.place-actions{display:flex;align-items:center;gap:.53em}
+.place-actions button,.city-info>button{padding:.68em .78em;border-radius:2em;white-space:nowrap}
+.place-actions button[data-world=detail]{background:linear-gradient(#ffefb5,#f5ba5a);color:#613113}
+.place-actions button.inspect{background:linear-gradient(#da4a24,#bb301e)}
+.place-actions button:is([data-world=next],[data-world=prev]),.city-info>button{width:2.7em;height:2.7em}
+body.world .board[data-view=visit] :is(.turn,.city-fun),body.world .board:is([data-view=fly],[data-view=river]) .scenery{display:none}
+body.world.wide-world{overflow:hidden}
+body.world.wide-world .shell{container-type:normal}
+body.world.wide-world .board-frame{position:fixed;inset:0;width:100vw;height:100dvh;border-radius:0;z-index:15;aspect-ratio:auto;padding:.43vmin;border:0}
+body.world.wide-world .board{border-radius:.55vmin}
+body.world.wide-world .top,body.world.wide-world .side{visibility:hidden}
+body.world .board-frame{padding:.57cqw;border-radius:1.57cqw}
+@media(min-width:961px) and (min-aspect-ratio:6/5) and (min-height:566px){
+  body.world .shell{width:min(97vw,182svh,2048px);--gap:1.08cqw}
+  body.world .table{grid-template-columns:minmax(0,1fr) 21.68cqw;height:min(54.41cqw,84.7svh)}
+  body.world .top{height:6.33cqw}
+  .chart-switch{padding:0 .86em}
+}
+@media(min-width:741px) and (max-width:1120px){
+  .tools{gap:.56cqw}
+  .tools .tool:not(.round-tool){padding:0 .84em}
+}
+@container gameboard (max-width:780px){
+  body.world .city-controls button span{display:none}
+  body.world .map-tools button{padding:.45em .647em;font-size:clamp(11px,1.94cqw,14px)}
+  body.world .map-tools .culture-tools button{padding:.45em .647em}
+}
+@container gameboard (max-width:615px){
+  body.world .city{--action:clamp(12px,3.3cqw,16px)}
+  body.world .map-tools{gap:.93cqw;justify-content:space-between}
+  body.world .map-tools button{padding:.45em .6em;gap:.26em;letter-spacing:-.02em;font-size:clamp(10px,3.032cqw,15px)}
+  body.world .map-tools .culture-tools button{padding:.43em .57em}
+  body.world .map-tools button .icon:last-child{display:none}
+  body.world .map-tools button b{display:none}
+  body.world .map-tools .culture-tools button:last-child{margin-left:0}
+  body.world .city-fun{flex-direction:row;align-items:center;gap:.43em;top:calc(2.65em + 3cqw)}
+  body.world .city-controls{top:46%;right:2.5cqw;gap:.45em}
+  body.world .city-controls button{width:2.56em;height:2.56em}
+  body.world .city-fun button{font-size:.928em}
+  body.world .turn{padding-bottom:max(17px,4.17cqh)}
+  body.world .roll{font-size:clamp(19px,5.912cqw,28px)}
+  body.world .turn-label{font-size:clamp(11px,3.18cqw,14px)}
+  body.world .rolling{gap:.55em;bottom:4.27cqh;flex-wrap:wrap;justify-content:center}
+  body.world .advance.roll{font-size:clamp(12px,3.71cqw,19px)}
+  body.world .rolling .note-pill{max-width:55cqw;min-width:0;font-size:clamp(11px,3.03cqw,14px);padding:.47em .73em;gap:.21em}
+  body.world .die-wrap{--a:clamp(29px,min(9.7cqw,7.64cqh),52px)}
+  body.world :is(.corner-tools>button,.scene-pick){font-size:clamp(10px,2.93cqw,16px);padding:.55em .76em;gap:.26em}
+  body.world .corner-tools{align-items:flex-start;flex-direction:column;gap:.55em}
+  body.world .scene-pick .icon:last-child{display:none}
+  body.world .city-info{flex-direction:column;gap:.71em;min-width:82%;padding:.855em .87em}
+  body.world .place-heading{display:flex;align-items:center;flex-direction:row-reverse;gap:.58em;align-self:flex-start}
+  body.world .place-heading small{font-size:.87em}
+  body.world .place-heading b{font-size:1.46em}
+  body.world .city-info>button{position:absolute;top:.366em;right:.657em;width:2.12em;height:2.12em;padding:.3em}
+  body.world .place-actions{gap:.42em;max-width:100%;flex-wrap:wrap;justify-content:center}
+}
+@container gameboard (max-width:360px){
+  body.world .map-tools button .icon{display:none}
+  body.world .map-tools button{min-width:20cqw}
+  body.world .city-controls button{width:2.37em;height:2.37em}
+  body.world .city-controls{gap:.28em}
+  body.world .corner-tools>button,.scene-pick{max-width:23cqw}
+  body.world .roll{font-size:5.6cqw}
+}
+@container gameboard (max-height:420px){
+  body.world .city{--action:clamp(10px,3.77cqh,13px)}
+  body.world .city-controls{flex-wrap:wrap;gap:.43em;height:35cqh;flex-direction:column-reverse;align-content:flex-end}
+  body.world .city-controls button span{display:none}
+  body.world .city-fun{top:calc(4cqw + 2.502em);flex-direction:column}
+  body.world .map-tools button,body.world .map-tools .culture-tools button{font-size:clamp(9px,2.25cqw,12px);padding:.41em .65em}
+  body.world .main-action{flex-direction:row}
+  body.world .turn{padding-bottom:2.4cqh}
+  body.world .turn-label{display:none}
+  body.world .roll{font-size:clamp(15px,6.641cqh,24px)}
+  body.world .rolling{bottom:3.12cqh;gap:.535em}
+  body.world .rolling .note-pill{min-width:0;max-width:41cqw;font-size:clamp(10px,3.41cqh,12px)}
+  body.world .advance.roll{font-size:13px}
+  body.world .turn-feedback{font-size:12px;max-width:73%}
+  body.world .city-info{flex-direction:row;width:max-content;min-width:0;gap:.633em;padding:.49em .669em}
+  body.world .city-info .place-heading{display:block}
+  body.world .city-info .place-heading b{font-size:1.427em}
+  body.world .city-info>button{position:static}
+  body.world .corner-tools button,body.world .scene-pick{font-size:clamp(10px,2.25cqw,13px)}
+  body.world .city-fun button{font-size:clamp(10px,2.13cqw,13px)}
+}
+@media(max-width:740px){.tools{gap:1cqw}.tools .chart-switch{padding:0;flex:none}.tools .tool{width:min(2.38em,8.2cqw);height:min(2.38em,8.2cqw)}}
+@media(max-width:600px) and (max-aspect-ratio:3/2),(max-width:550px){
+  body.world .board-frame{aspect-ratio:9/14.55;padding:1.12cqw;border-radius:3cqw}
+  body.world .board{border-radius:2.01cqw}
+  body.world .counter{font-size:3.635cqw}
+  body.world .logo{width:26.5cqw}
+  body.world .seal{font-size:2.42cqw}
+}
+
+@media (max-width:600px) and (max-aspect-ratio:3/2),(max-width:550px){
+  body .top .tools{gap:.77cqw}
+  body .top .tool{width:7.83cqw;height:7.83cqw}
+  body .top .logo{width:27.5cqw}
+  body .top .counter{font-size:3.79cqw;gap:.16em}
+  body .top .seal{font-size:2.29cqw}
+}
+body.world [data-action=roll]{touch-action:none;user-select:none;-webkit-user-select:none}
+.toss-guide{position:absolute;display:flex;gap:.55em;align-items:center;translate:-50% -50%;padding:.56em .89em;border-radius:2em;border:1px solid #ffe290;color:#fff9dc;background:#96341de8;filter:drop-shadow(0 3px 12px #2819076b)}
+.toss-guide .icon{width:1.64em;height:1.64em;color:#ffe18f}
+.toss-guide b{white-space:nowrap}
+.toss-guide:after{position:absolute;top:100%;left:50%;translate:-50% 0;content:"";height:2.63em;border-left:2px dashed #fff6bd}
+
+@container gameboard (max-width:355px){
+  body.world .city-info{padding:.68em .71em}
+  body.world .place-actions{gap:.31em}
+  body.world .place-actions button{padding:.69em .61em}
+  body.world .place-actions button:is([data-world=prev],[data-world=next]){width:2.36em;height:2.5em}
+  body.world .place-actions .icon:not([data-world=prev] .icon,[data-world=next] .icon){display:none}
+}

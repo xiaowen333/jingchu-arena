@@ -1,0 +1,48 @@
+.river-shade{position:absolute;inset:0;background:linear-gradient(#102c31b0,transparent 34%,transparent 61%,#092431b9)}
+.river-sign{position:absolute;top:calc(3% + 3.71em);left:3.4%;text-shadow:0 2px .34em #062323,0 0 .8em #001919b0}
+.river-sign>div{display:flex;align-items:center;gap:.57em}
+.river-sign h2{font:400 clamp(25px,min(4.3cqw,5.63cqh),57px)/1.2 var(--brush);color:#fff5d5;margin-bottom:.076em}
+.river-sign b{font:700 1em/1 var(--numbers)}
+.river-trail{display:flex;align-items:center;gap:.45em;margin:.4em 0 .75em}
+.river-trail>span,.river-badge{display:grid;place-items:center;font:400 1.33em/1.17 var(--brush);width:1.37em;height:1.63em;border:1px solid #eed49790;background:#0e383aad;color:#fff6d6bd;border-radius:42%}
+.river-trail>span.lit{background:linear-gradient(#f9a027,#c64524);color:#fff;border-color:#fff5cf}
+.river-trail>span.collected,.river-badge{color:#762712;background:linear-gradient(#fffaba,#ffd172);text-shadow:none;box-shadow:0 0 .42em #ffac4e;border-color:#fff6b5}
+.river-badge{font-size:1.7em}
+.city-experience .beacon{position:absolute;min-height:1.98em;translate:-50% -100%;padding:.39em .78em;letter-spacing:.048em;border-radius:1.3em;box-shadow:0 .2em .451em #372b1c80,inset 0 0 0 1px #ffd98166;border:1px solid #ffe494;color:#fff6d6;background:#ab311aec;pointer-events:auto;line-height:1.31}
+.beacon:not(.away):after{position:absolute;content:"";left:50%;top:calc(100% + .065em);translate:-50% 0;border:solid transparent .47em;border-top-color:#fff0ae}
+.river-touch{position:absolute;bottom:4.45%;left:4%;right:4%;display:flex;justify-content:space-between;gap:1em;align-items:flex-end}
+.pilot-stick{position:relative;flex:none;width:clamp(84px,min(13cqw,17.6cqh),172px);aspect-ratio:1;touch-action:none;user-select:none;pointer-events:auto;cursor:grab}
+.pilot-stick:active{cursor:grabbing}
+.pilot-stick span,.pilot-stick i{display:block;pointer-events:none;position:absolute;inset:4%;border-radius:50%;box-shadow:inset 0 0 0 .23em #f0cd9240,0 .15em .68em #122c33a8;border:1px solid #fff6d6bb;background:#082d2fa6}
+.pilot-stick span:after,.pilot-stick span:before{position:absolute;content:"";inset:8%;background:linear-gradient(0deg,#ffe8b4 0 13%,transparent 13% 87%,#ffe8b4 87%) center/3px 100% no-repeat}
+.pilot-stick span:after{transform:rotate(90deg)}
+.pilot-stick i{inset:28%;background:radial-gradient(circle at 43% 31%,#ffefc3,#eba850 70%);border:2px solid #fff4c6;box-shadow:inset 0 0 0 2px #8f47188a,0 3px 8px #072423a8}
+.pilot-stick i:before{position:absolute;inset:0;display:grid;place-items:center;content:"舵";color:#733a17;font:400 1.45em/1 var(--brush)}
+.river-steps{display:flex;flex-direction:column;align-items:flex-end;gap:.72em;text-shadow:0 1px .28em #123}
+.river-steps p{font-weight:600;line-height:1.53;font-size:.944em;color:#fff7df}
+.river-steps button{font-size:1.077em;padding:.78em 1.33em;min-width:8em;color:#fff6da;background:linear-gradient(#df552e,#bc3b1e);border:1px solid #ffdc7f;box-shadow:inset 0 0 0 .135em #ffe29452,0 .21em .54em #162f37bb}
+.river-steps button[aria-pressed=true]{color:#fff7d4;background:linear-gradient(#247166,#133e3d)}
+.city-experience[data-stage=question] :is(.river-touch,.river-sign,.experience-header),.city-experience[data-stage=complete] :is(.river-touch,.river-sign,.experience-header){visibility:hidden}
+.river-quiz .walk-answers button{flex:1;min-width:6.1em;padding:.88em .52em}
+.river-quiz .walk-actions{margin-top:1.37em}
+.river-explanation{padding:.69em .8em;margin:.91em 0 .22em;border-radius:.59em;background:#0a312ee0;color:#ffdc88;text-align:left}
+.river-explanation p{margin-top:.33em;line-height:1.71}
+.river-quiz header>.icon{font-size:2em;color:#ffd982}
+.river-quiz .river-trail{font-size:1.2em;margin:.79em auto;justify-content:center;gap:.89em}
+.river-quiz [data-world=home],.river-quiz [data-world=again-lamp]{background:#ffdc97;color:#3e2510}
+.river-quiz [data-world=stories]{width:100%;margin-top:.79em;color:#ffe6b9}
+@container(max-width:600px){.river-steps p span{display:none}.river-sign{font-size:.95em}.river-steps button{font-size:1em}.pilot-stick{width:92px}.river-touch{gap:.41em}.river-trail>span{font-size:1.28em}}
+@container(max-height:435px){
+  .river-steps p{font-size:.91em}.river-steps p span{display:none}
+  .river-sign h2{font-size:1.65em}.river-sign{font-size:.88em}.river-sign .river-trail{display:none}
+  .river-steps button{font-size:.92em;min-height:2.51em;padding:.65em 1em}
+  .pilot-stick{width:74px}
+  .river-quiz h4{margin:.41em auto}
+  .river-quiz header{padding:.53em .09em}
+  .river-quiz .walk-answers button{min-height:2.54em;padding:.54em .37em}
+  .river-quiz .walk-actions{margin-top:.63em}
+}
+
+.river-trail>span.miss{opacity:.61;border-style:dashed}
+body.city-trip .city-tip{z-index:3;top:32%;line-height:1.5;max-width:86%;border-radius:1.44em}
+

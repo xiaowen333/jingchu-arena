@@ -1,0 +1,29 @@
+{
+  "name": "jingchu-journey",
+  "version": "7.0.0",
+  "private": true,
+  "type": "module",
+  "description": "荆楚大亨 · 荆楚文化大环线",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:study": "node scripts/build.mjs --study",
+    "test:oral": "npm run build:study && python3 tests/oral.py",
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:ui": "npm run build && python3 tests/browser.py",
+    "test:dice": "npm run build && python3 tests/dice_pixels.py",
+    "simulate": "node tests/simulate.mjs",
+    "test:museum": "npm run build && python3 tests/museum.py",
+    "test:wuhan": "npm run build && python3 tests/wuhan.py",
+    "test:voicebook": "npm run build && python3 tests/voicebook.py",
+    "prompts": "node scripts/prompts.mjs",
+    "test:city": "npm run build:study && python3 tests/city.py",
+    "test:dice3d": "npm run build:study && python3 tests/dice3d.py"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  }
+}

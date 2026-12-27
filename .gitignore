@@ -1,0 +1,14 @@
+node_modules/
+__pycache__/
+.DS_Store
+
+# Rebuild locally and keep match data off GitHub
+public/
+dist/
+.var/
+.env*
+*.db*
+*.sqlite*
+*.dat
+*.wav
+*.log
