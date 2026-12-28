@@ -1,0 +1,61 @@
+/* Spoken cue sheets for the in-game studio and the offline contributor page. */
+.studio button.record-by-question{width:100%;border:1px solid #c1d1b6;border-radius:.84em;color:#125948;background:#edf2db;min-height:44px;gap:.55em;margin-top:.8em;padding:.65em .8em}
+.studio .record-by-question span{margin-left:auto;color:#496554;font-size:.84em}
+.studio .record-by-question .icon{width:1.15em;height:1.15em}
+.tk{position:relative;display:grid;gap:.68em;min-width:0;grid-template-columns:minmax(0,1fr);text-align:left;color:#263f36;line-height:1.5}
+.tk :is(p,small,strong,button){margin:0}
+.tk button,.tk select{font:inherit;cursor:pointer;box-sizing:border-box;min-height:39px;border-radius:.74em;color:#225a48;background:#fff9ec;border:1px solid #c7b48e;line-height:1.35;font-weight:650;font-size:.926em;padding:.55em .79em}
+.tk button{display:inline-flex;justify-content:center;align-items:center;white-space:nowrap}
+.tk button:disabled{opacity:.55;cursor:default}
+.tk :is(button,select):hover:not(:disabled){border-color:#558458}
+.tk :is(button,select,input):focus-visible{outline:3px solid #4c9275;outline-offset:2px}
+.tk :is(.tk-top,.tk-tabs,.tk-picker,.tk-actions,.tk-prompt){display:flex;align-items:center;gap:.48em}
+.tk .tk-top{flex-wrap:wrap}
+.tk .tk-top div{display:grid;flex:1;white-space:nowrap}
+.tk .tk-top b{font-size:1.09em;color:#104d43}
+.tk .tk-top span,.tk small{font-size:.86em;color:#835429}
+.tk .tk-tabs{padding:.2em;border-radius:.92em;background:#f2e8cf;gap:.21em}
+.tk .tk-tabs button{min-height:36px;flex:auto;background:transparent;border:1px solid transparent;color:#73512f}
+.tk button:is(.tk-main,[aria-pressed=true]){color:#fffaf1;background:#105a4e;border-color:#0f5647}
+.tk select{flex:1;min-width:0;width:0;border-color:#d6b170;text-overflow:ellipsis;overflow:hidden;background:#fffcf4;color:#523b24}
+.tk .tk-prompt{align-items:baseline;flex-wrap:wrap;color:#125a4d;font-size:1.1em}
+.tk .tk-prompt small{margin-left:auto;font-weight:600;font-size:.8em}
+.tk .tk-prompt p{width:100%;font-size:.95em;line-height:1.45;font-weight:650;color:#614220}
+.tk .tk-tip{font-size:.89em;color:#6c522d;line-height:1.58}
+.tk .tk-lines{display:grid;gap:.46em}
+.tk .tk-row{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:.57em;padding:.77em .65em;border:1px solid #dfcaa2;background:#fffcf3;border-radius:.8em;min-width:0;line-height:1.58}
+.tk label.tk-row{cursor:pointer}
+.tk .tk-row input[type=checkbox]{width:1.17em;height:1.17em;margin:0;accent-color:#166951}
+.tk .tk-name{font-size:.79em;line-height:1.47;align-self:start;background:#fae9c6;color:#865023;border-radius:.47em;padding:.24em .4em;min-width:3.8em;text-align:center;white-space:nowrap;font-weight:750}
+.tk .tk-row strong{color:#2f4036;overflow-wrap:anywhere;font-weight:600;display:block}
+.tk .tk-row input:not(:checked)~strong{font-weight:400;color:#8a7b64}
+.tk .tk-row:is(.reading,.stored){grid-template-columns:auto minmax(0,1fr)}
+.tk .tk-row.reading{background:#fffcf3;border-left:4px solid #126253}
+.tk .tk-row.reading strong{font-size:1.19em;line-height:1.7}
+.tk .tk-row.stored{grid-template-columns:auto minmax(0,1fr) auto}
+.tk .tk-row.stored .tk-name{background:#e0efda;color:#285d48}
+.tk .tk-row small{display:block;font-variant-numeric:tabular-nums}
+.tk .tk-edge{display:grid;grid-template-columns:auto minmax(0,1fr) 5.1em;gap:.72em;align-items:center;padding:0 .63em;font-size:.83em;color:#67471f;font-variant-numeric:tabular-nums}
+.tk .tk-edge output{text-align:right}
+.tk input[type=range]{display:block;margin:0;accent-color:#176850;cursor:ew-resize;width:100%;min-height:35px}
+.tk .tk-envelope{border-radius:.6em;padding:4px 0;height:38px;background:#e0e9d5;overflow:hidden;display:flex;gap:1px;align-items:center;position:relative}
+.tk .tk-envelope i{width:1%;background:#347867}
+.tk .tk-envelope b{position:absolute;width:3px;top:0;bottom:0;background:#c15329}
+.tk .tk-actions button{flex:1;min-height:46px;font-weight:720;font-size:1em}
+.tk .tk-actions button.tk-live{background:#af3f26;color:white;border-color:#8e2919}
+.tk .tk-foot{position:sticky;bottom:0;z-index:2;background:#fff7e4;border-radius:.74em;box-shadow:0 -2px 5px #4820040a;border:1px solid #efd5a5;padding:.58em}
+.tk .tk-status{text-align:center;font-size:.91em;color:#305743;min-height:1.6em;margin-bottom:.5em;line-height:1.53;font-variant-numeric:tabular-nums}
+.tk[data-phase=record] .tk-status,.tk .warning{font-weight:670;color:#aa3823}
+.tk p.tk-privacy{font-size:.82em;line-height:1.65;color:#755936}
+@media(max-width:400px){
+  .tk button,.tk select{padding:.48em .52em}
+  .tk .tk-actions button{font-size:.91em}
+  .tk .tk-row{padding:.64em .49em;gap:.45em}
+}
+@media(max-height:458px){
+  .tk .tk-foot{position:relative}
+}
+.tk .stored-take label{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.2em;font-size:.8em;color:#76411d;min-height:44px;min-width:38px;cursor:pointer}
+.tk .stored-take .tk-name{display:block;width:fit-content;margin-bottom:.18em}
+.tk .tk-tip b{display:block;color:#91341d;margin:.3em 0}
+.tk .stored-take:has(input:checked){border-color:#ae4521;background:#fff2dd}

@@ -5,9 +5,12 @@ export const RATE=24000,MAX_SECONDS=18;
 const LIMIT=RATE*MAX_SECONDS;
 const saved=new Map();
 let dbPromise;
+// The portable form and the game may be opened on the same origin.
+// Neither automatically shares the other's personal voice recordings.
+let storageKey=KEY;
 function database(){
   return dbPromise ||=new Promise((resolve,reject)=>{
-    const request=indexedDB.open(KEY,1);
+    const request=indexedDB.open(storageKey,1);
     request.onupgradeneeded=()=>request.result.createObjectStore('clips');
     request.onsuccess=()=>resolve(request.result);
     request.onerror=()=>reject(request.error);
@@ -15,9 +18,10 @@ function database(){
   });
 }
 const useful=pcm=>pcm instanceof Int16Array&&pcm.length>=RATE*.19&&pcm.length<=LIMIT;
-export async function loadRecordings(allowed){
+export async function loadRecordings(allowed,{handout=false}={}){
+  if(handout)storageKey=KEY+'.sheet';
   try{
-    if(!localStorage.getItem(KEY))return;
+    if(!localStorage.getItem(storageKey))return;
     const db=await database();
     const txn=db.transaction('clips','readonly');
     const req=txn.objectStore('clips').openCursor();
@@ -42,14 +46,14 @@ export async function commitClips(changes) {
   const apply=()=>changes.forEach((v,k)=>v?saved.set(k,v):saved.delete(k));
   try{
     const db=await database();
-    localStorage.setItem(KEY,'1');
+    localStorage.setItem(storageKey,'1');
     const txn=db.transaction('clips','readwrite'),store=txn.objectStore('clips');
     await new Promise((resolve,reject)=>{
       txn.oncomplete=resolve;txn.onabort=reject;
       for(const [id,pcm] of changes)pcm?store.put(pcm,id):store.delete(id);
     });
     apply();changes.forEach((_,k)=>temporary.delete(k));
-    if(!saved.size)try{localStorage.removeItem(KEY);}catch{}
+    if(!saved.size)try{localStorage.removeItem(storageKey);}catch{}
     return 'stored';
   }catch{
     if([...changes.keys()].some(key=>saved.has(key)&&!temporary.has(key)))return 'failed';
@@ -108,8 +112,8 @@ function to64(pcm){
   for(let i=0;i<bytes.length;i+=8192)chunks.push(String.fromCharCode(...bytes.subarray(i,i+8192)));
   return btoa(chunks.join(''));
 }
-export function exportPack(){
-  const clips=[...saved].map(([id,pcm])=>[id,to64(pcm)]);
+export function exportPack(allowed){
+  const clips=[...saved].filter(([id])=>!allowed||allowed.has(id)).map(([id,pcm])=>[id,to64(pcm)]);
   return new Blob([JSON.stringify({format:KEY,rate:RATE,clips})],{type:'application/json'});
 }
 export async function importPack(file,allowed){

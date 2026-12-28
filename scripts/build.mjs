@@ -1,4 +1,5 @@
 import {build} from 'esbuild';
+import { QUIZ } from '../src/data.js';
 import {createHash} from 'node:crypto';
 import {readFile,writeFile,mkdir,rm,copyFile} from 'node:fs/promises';
 const inline=async(path,loader={})=>(await build({
@@ -38,6 +39,15 @@ async function oralCollection(web=false){
   Object.assign(oral.sources,examples.sources);
   oral.examples=examples.extra;
   oral.quotes=examples.quotes;
+  oral.words=examples.words;
+  for(const [key,word] of Object.entries(oral.words)){
+    const part=/^card(\d{1,3})_([123])$/.exec(key);
+    const clip=oral.stories.find(c=>c.id===word.clip);
+    if(!part||word.text!==QUIZ[part[1]]?.[part[2]]||!oral.quotes[part[1]]||
+       !clip?.captions.some(([,line])=>line.includes(word.text))||
+       !(word.from>=0&&word.length>=.19&&word.from+word.length<=clip.seconds))
+      throw Error('Invalid original phrase '+key);
+  }
   for(const [id,record] of Object.entries(oral.examples)){
     if(!/^[a-z]+$/.test(id)||!oral.sources[record.source]?.url.startsWith('https://phonemica.net/')||
       record.end<=record.start||!record.text)throw Error('Incomplete source for '+id);

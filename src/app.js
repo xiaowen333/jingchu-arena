@@ -8,6 +8,7 @@ import {endNarration,silenceNarration,speakView,addNativeCard,welcome} from './n
 import { dialogHTML } from './dialogs.js';
 import { mountOral,hasStories } from './oral.js';
 import { mountSoundtrip } from './soundtrip.js';
+import {related} from './listen-related.js';
 import { mountVoicebook } from './voicebook.js';
 import { play, playNote, playRecording, playDub, playObject, silenceEffects, audioEnabled, unlock, ambientScene, duckEffects, clearClue, playClue } from './sound.js';
 import { mountGallery, EXHIBITS } from './gallery.js';
@@ -591,6 +592,17 @@ function command(action,v,button) {
       break;
     }
     case 'listen':announce(listenSpec(nowView(),s,prefs),button);break;
+    case 'hear-related':{
+      const current=dialogSpeech(nowView(),s,prefs.local);
+      const ref=current?.id==='detail'&&related.get(current.question);
+      if(ref)announce({id:'related',question:ref.q},button);
+      break;
+    }
+    case 'hear-word':{
+      const current=dialogSpeech(nowView(),s,prefs.local);
+      if(current?.id==='detail')announce({id:'word',question:current.question,index:v},button);
+      break;
+    }
     case 'quote':announce({id:'quote',question:v},button);break;
     case 'phrase':{
       const phrase=phraseSpeech(v);
@@ -708,14 +720,18 @@ document.addEventListener('click',e=>{
   if(el.disabled||!el.isConnected) return;
   const {action,value}=el.dataset;
   unlock();
-  if(!['roll','fast','target','choose','sound','double','note','demo','answer-study','muted','listen','quote','audition','phrase','clue','text-clue','spot-sound','oral'].includes(action)) play('tap');
-  if(['choose','answer-study','next-study','listen','quote','phrase','gallery','audition'].includes(action)){
+  if(!['roll','fast','target','choose','sound','double','note','demo','answer-study','muted','listen','quote','hear-word','hear-related','audition','phrase','clue','text-clue','spot-sound','oral'].includes(action)) play('tap');
+  if(['choose','answer-study','next-study','listen','quote','hear-word','hear-related','phrase','gallery','audition'].includes(action)){
     stopClueButton();
     if(!instrument())silenceEffects();
   }
   if(action==='plot'&&prefs.world&&el.classList.contains('cell')){visit3D(Number(value));return;}
   command(action, value!==undefined && /^\d+$/.test(value)?Number(value):value,el);
 });
+document.addEventListener('toggle',event=>{
+  const node=event.target;
+  if(node.matches?.('.more-reading:not([open])')&&node.querySelector('[data-action=hear-related][aria-pressed=true]'))stopTalking();
+},true);
 document.addEventListener('keydown',e=>{
   if(['fly','river'].includes(document.getElementById('board').dataset.view)||e.code!=='Space'||e.altKey||e.ctrlKey||e.metaKey||dialog.open||arena.modal||e.repeat) return;
   if(e.target.closest('button:not([data-action="roll"]):not([data-action="advance"]),input')) return;
@@ -745,7 +761,8 @@ function startExpedition(mode,index=0,wait=false){
   if(rect.top<0||rect.bottom>innerHeight)stage.scrollIntoView({block:'center'});
 }
 const storyId=hash=>/^#wuhan(?:\/[a-z]+)?$/.test(hash);
-const listenFirst=arena.hash()||['#listen','#voices','#river','#speech','#studio'].includes(window.location.hash)||quizAddress(location.hash)||storyId(location.hash);
+const studioBatch=hash=>/^#studio\/batch(?:\/(\d{1,3}))?$/.exec(hash);
+const listenFirst=arena.hash()||studioBatch(location.hash)||['#listen','#voices','#river','#speech','#studio'].includes(window.location.hash)||quizAddress(location.hash)||storyId(location.hash);
 refresh(!listenFirst);
 function listenLink(){
   const {hash}=window.location;
@@ -753,9 +770,11 @@ function listenLink(){
   if(arena.active)return;
   if(nowView()?.type==='voicebook')return;
   const targetQuiz=quizAddress(hash);
-  if(targetQuiz||['#speech','#studio'].includes(hash)){
+  const recordSet=studioBatch(hash);
+  if(targetQuiz||recordSet||['#speech','#studio'].includes(hash)){
     if(exploring)cityMode('home');
     closeAll(false);
+    if(recordSet){open('voicebook',{session:Number(recordSet[1])||true});return;}
     if(!targetQuiz){open(hash==='#studio'?'voicebook':'speech');return;}
     if(targetQuiz.type==='school'){open('school');return;}
     const index=catalogFor(targetQuiz.id);

@@ -1,0 +1,47 @@
+@import './takes.css';
+*{box-sizing:border-box}
+html{background:#133e39;color:#293d32;font:16px/1.55 "PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;min-height:100%}
+body{margin:0;padding:clamp(12px,3vw,50px);background:linear-gradient(#0b342c75,#07392fa6),url(../assets/landscape.webp) center/cover fixed;min-height:100vh}
+main{max-width:990px;margin:0 auto;display:grid;grid-template-columns:minmax(260px,.89fr) minmax(390px,1.25fr);gap:clamp(14px,2.4vw,30px);align-items:start}
+h1,h2,h3,figure,p{margin:0}
+a{color:#145c50}
+.intro,#recorder{background:#fff8e7;border:1px solid #d9aa63;border-radius:19px;box-shadow:0 5px 0 #795230bd,0 14px 29px #09272136}
+.intro{overflow:hidden}
+#recorder{padding:clamp(16px,2vw,28px)}
+header{position:relative;isolation:isolate;color:#fffcdd;padding:26px 22px 23px;overflow:hidden;background:linear-gradient(100deg,#073b39ea 1%,#073b39ae 54%,#073b3966),url(../assets/landscape.webp) 63% 53%/cover}
+header small{font-weight:670;color:#ffde9b;letter-spacing:.15em;font-size:.9em}
+h1{font-size:clamp(29px,3vw,40px);font-weight:780;letter-spacing:.045em;margin:.22em 0 .14em;line-height:1.32}
+header p{letter-spacing:.015em;font-size:1em;color:#f6f3de}
+.intro section{padding:19px 21px 23px}
+h2{font-size:1.15em;color:#114e45;margin-bottom:.38em}
+ol{margin:0 0 1em;padding-left:1.58em}
+li{font-size:.935em;color:#604d33;margin:.45em 0;padding-left:.18em}
+li::marker{color:#a44026;font-weight:760}
+summary{cursor:pointer;color:#15594c;font-size:.975em;font-weight:710;padding:.75em 0}
+details{border-top:1px solid #ddc691}
+figure{margin:.55em 0 1.15em}
+figcaption{font-size:.92em;font-weight:700}
+audio{display:block;margin:.5em 0 0;width:100%;height:42px}
+figure p{margin:.38em 0;font-size:.9em;line-height:1.7;color:#514932}
+aside,.licence{color:#705536;line-height:1.63;font-size:.8em}
+aside{margin:.75em 0 0}
+footer{max-width:990px;margin:1.2em auto 0;font-size:.8em;opacity:.92;color:#fffbe0;text-shadow:0 1px 4px #0b372e;text-align:center}
+#recorder .tk-foot{bottom:.2em}
+#recorder .tk .tk-lines{gap:.6em}
+#recorder .tk .tk-row{line-height:1.64}
+@media(max-width:745px){
+ body{padding:12px;background-attachment:scroll}
+ main{display:flex;flex-direction:column;max-width:550px;gap:13px}
+ main>*{width:100%}
+ .intro section{padding:5px 15px}
+ header{padding:14px 16px}
+ header p{font-size:.87em}
+ header small{font-size:.77em}
+ h1{font-size:26px}
+ h2{display:none}
+ aside{margin:.12em 0 .57em}
+ ol{font-size:.94em;margin:0 0 .5em}
+ li{margin:.2em 0}
+ #recorder{padding:13px}
+}
+@media(max-width:420px){html{font-size:14.7px}body{padding:9px}}

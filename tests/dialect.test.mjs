@@ -17,12 +17,12 @@ test('Wuhan cue sheet, missing prompts and all recorded fragments are accounted 
   assert.equal(recordingIds.size,studioGroups.flatMap(([,v])=>v).length);
   for(const [,list] of extras)for(const row of list)assert.ok(row.id&&row.name&&row.text);
   assert.equal(voiced.length,243);
-  assert.equal(gaps().length,249);
+  assert.equal(gaps().length,223);
   assert.deepEqual(recordedCards(preferences),voiced);
   assert.deepEqual(recordedCards({...preferences,voices:'only'}),[]);
   assert.equal(Object.keys(cards).length,261);
   const empty=[],partial=[];
-  let total=0;
+  let total=0,aliased=0,reused=0;
   for(let q=0;q<QUIZ.length;q++){
     const source=cards['c'+q];
     if(!source)empty.push(q+1);
@@ -33,7 +33,24 @@ test('Wuhan cue sheet, missing prompts and all recorded fragments are accounted 
     let end=-1;
     for(let i=0;i<5;i++){
       const piece=take(keyFor(q,i));
-      if(!source?.[i]){assert.equal(piece,null);continue;}
+      if(!source?.[i]){
+        if(piece){
+          aliased++;
+          if(piece.sourceKey==='trip1'){
+            assert.equal(piece.text,'楼上');
+            assert.ok(piece.length>.4&&piece.from+piece.length<1.3);
+            continue;
+          }
+          const ref=take(piece.sourceKey);
+          assert.ok(i>0&&i<4&&piece.shared&&!ref.shared);
+          assert.equal(piece.text,QUIZ[q][i]);
+          assert.equal(piece.file,ref.file);
+          assert.ok(piece.from>=ref.from&&piece.length>.2);
+          assert.ok(piece.from+piece.length<=ref.from+ref.length+.0001);
+          if(piece.whole)reused++;
+        }else assert.equal(piece,null);
+        continue;
+      }
       assert.ok(piece.from>end&&piece.length>.13&&piece.length<20);
       end=piece.from+piece.length;
       total++;
@@ -41,6 +58,8 @@ test('Wuhan cue sheet, missing prompts and all recorded fragments are accounted 
     assert.equal(voiced.includes(q),!!source?.every(Boolean));
   }
   assert.equal(total,1251);
+  assert.equal(aliased,26);
+  assert.equal(reused,9);
   const range=(a,n)=>Array.from({length:n},(_,i)=>a+i);
   assert.deepEqual(empty,[...range(104,33),...range(251,4),285,286]);
   assert.deepEqual(partial,range(223,18));
@@ -75,7 +94,7 @@ test('all 300 questions, six shuffles and mixed recordings keep the displayed sl
   const target=Math.floor(gaps()[0]/5);
   const missing=gaps().filter(n=>Math.floor(n/5)===target);
   await commitClips(new Map(missing.map(n=>[keyFor(target,n%5),sample])));
-  assert.deepEqual(gaps().length,249-missing.length);
+  assert.deepEqual(gaps().length,223-missing.length);
   assert.ok(recordedCards(preferences).includes(target));
   assert.ok(!recordedCards({...preferences,personal:false}).includes(target));
 });

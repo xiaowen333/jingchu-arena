@@ -1,7 +1,6 @@
 import {QUIZ} from './data.js';
 import {THEMES,TOPIC} from './curriculum.js';
-import {cardKeys,take} from './quiz-dub.js';
-import {getClip} from './recordings.js';
+import {cardKeys,available} from './quiz-dub.js';
 import {quotes,nativeIDs} from './voices-in-quiz.js';
 import {icon,esc} from './art.js';
 
@@ -32,10 +31,10 @@ export function entries({text='',filter='all'}={}){
   const list=[];
   for(let q=0;q<QUIZ.length;q++){
     if(number?Number(number[1])!==q+1:!search[q].includes(keyword))continue;
-    const slots=cardKeys[q].map(key=>getClip(key)||take(key));
+    const slots=cardKeys[q].map(available);
     const missing=slots.filter(x=>!x).length;
     if(filter==='native'&&!quotes[q]||filter==='full'&&missing||filter==='missing'&&!missing)continue;
-    const label=!missing?'整题有声':missing===5?'仅文字':missing===3&&slots[0]&&slots[4]?'题干和讲解':(5-missing)+'/5 句有声';
+    const label=!missing?'整题有声':missing===5?(quotes[q]?'待录 5 句':'仅文字'):missing===3&&slots[0]&&slots[4]?'题干和讲解':(5-missing)+'/5 句有声';
     list.push({q,label,missing,firstGap:missing?q*5+slots.findIndex(x=>!x):null});
   }
   return list;

@@ -175,7 +175,7 @@ def check_index(browser,url,width=390,height=844,offline=False):
     tap('[data-action=catalog]')
     p.wait_for_timeout(320)
     capture(p,'catalog-'+where)
-    for key,n in [('all',300),('full',243),('missing',57),('native',30)]:
+    for key,n in [('all',300),('full',243),('missing',57),('native',40)]:
         tap(f'[data-index-filter={key}]')
         assert str(n)+' 题' in p.locator('.q-count').inner_text()
         assert p.locator('.dialog-body').evaluate('e=>e.clientWidth+1>=e.scrollWidth')
@@ -218,10 +218,10 @@ def check_index(browser,url,width=390,height=844,offline=False):
         p.wait_for_function("dubEvents.at(-1)?.id==='native-distance'")
         p.wait_for_timeout(350)
         capture(p,'distance')
-        p.wait_for_function("dubEvents.at(-1)?.id==='c239'&&dubEvents.at(-1).offset>0",timeout=16000)
+        p.wait_for_function("dubEvents.at(-1)?.id==='c239'&&dubEvents.at(-1).offset>0",timeout=21500)
         sequence=p.evaluate('dubEvents.slice(-3)')
         assert [s['id'] for s in sequence]==['c239','native-distance','c239']
-        assert sequence[1]['length']==8.805
+        assert sequence[1]['length']==14.228
         assert sequence[2]['t']-sequence[1]['until']>.39
         assert p.locator('.speaker-quote [aria-pressed="true"]').count()==0
         assert p.locator('dialog [data-action=listen]').get_attribute('aria-pressed')=='true'

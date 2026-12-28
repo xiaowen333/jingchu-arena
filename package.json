@@ -1,6 +1,6 @@
 {
   "name": "jingchu-arena",
-  "version": "8.1.0",
+  "version": "8.2.0",
   "private": true,
   "type": "module",
   "description": "荆楚大亨 · 武汉话 3D 文化经营棋和 MCP 联机对战",
@@ -17,6 +17,10 @@
     "test:wuhan": "npm run build && python3 tests/wuhan.py",
     "test:voicebook": "npm run build && python3 tests/voicebook.py",
     "test:quiz-voices": "npm run build:study && python3 tests/quiz_voices.py",
+    "sheet": "node scripts/recording-sheet.mjs",
+    "report": "node scripts/voice-report.mjs",
+    "test:report": "npm run report && python3 tests/dub_review.py",
+    "test:recording-sets": "npm run build:study && npm run sheet && python3 tests/recording_sets.py && python3 tests/recording_sheet.py",
     "prompts": "node scripts/prompts.mjs",
     "test:city": "npm run build:study && python3 tests/city.py",
     "test:dice3d": "npm run build:study && python3 tests/dice3d.py",
@@ -26,7 +30,7 @@
     "dev": "node scripts/serve.mjs",
     "test:online": "npm run build:study && python3 tests/arena.py",
     "lan": "node scripts/serve.mjs --lan",
-    "build:lan": "npm run build:study && node scripts/package-lan.mjs"
+    "build:lan": "npm run build:study && npm run sheet && npm run report && node scripts/package-lan.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

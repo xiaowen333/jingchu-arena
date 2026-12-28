@@ -1,3 +1,5 @@
+import {moreReading} from './listen-related.js';
+import {listenChoices} from './listen-choices.js';
 import { BOARD, CLASSIC, ALBUM, SCENES, boardFor, CHARACTERS, ITEMS, LINES, QUIZ, EVENTS } from './data.js';
 import { current, lineCount, cost, assets, bonus, canUpgrade, owns, rent, ranking, nextSpot, companion, PURSES, INITIAL, LAP, TICKET, LENGTHS, CAP, eventEffect, movement } from './game.js';
 import { art, item, avatar, esc, stylePlayer, sceneIcon, coin, coins, num, face, icon, cloud } from './art.js';
@@ -126,7 +128,7 @@ function demand(s,read,prefs) {
       const q=QUIZ[o.q];
       return [o.right?'答对咧！':'来看一哈答案',`<div class="answer-story">
         <div class="visit-name">${sceneIcon(b)}<strong>${b.name}</strong>${o.right?`<b>+ ${coins(o.prize)}</b>`:''}</div>
-        <p class="caption">${q[0]}</p><h3>${q[1]} ${read}</h3><p>${q[4]}</p>${quotePanel(o.q,prefs)}</div>${phraseClue(o.q,prefs,true)}`+
+        <p class="caption">${q[0]}</p><h3>${q[1]} ${read}</h3><p>${q[4]}</p>${listenChoices(o.q,prefs)}${quotePanel(o.q,prefs)}${moreReading(o.q,prefs)}</div>${phraseClue(o.q,prefs,true)}`+
         row(visitExhibit(b),go('ok','接到逛'+icon('next')))];
     }
     case 'quiz': {
@@ -140,7 +142,7 @@ function demand(s,read,prefs) {
       const q=QUIZ[o.q];
       return [o.right?'答对啦，蛮扎实！':'哎呀，差一口气！',
         `<div class="feature">${item(b.item)}<p class="caption">${q[0]}</p><h3>正确答案是「${q[1]}」${read}</h3><p>${q[4]}</p>${phraseClue(o.q,prefs,true)}
-        <strong class="reward">+ ${coins(o.prize)}</strong></div>${quotePanel(o.q,prefs)}`+row(go('ok','把钱收好'))];
+        <strong class="reward">+ ${coins(o.prize)}</strong></div>${listenChoices(o.q,prefs)}${quotePanel(o.q,prefs)}${moreReading(o.q,prefs)}`+row(go('ok','把钱收好'))];
     }
     case 'event': {
       const e=EVENTS[o.e];

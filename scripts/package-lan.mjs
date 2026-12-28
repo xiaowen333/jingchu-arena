@@ -27,6 +27,11 @@ for(const name of [
   'public/index.html','public/live.html','public/study.flag','public/manifest.json',
   'assets/OFL.txt','assets/THREE-LICENSE.txt','assets/QR-LICENSE.txt','配音台词.csv'
 ])await include(name);
+await include('.var/recording-sheet.html','武汉话补录单.html');
+await include('.var/voice-report/武汉话实听.html','武汉话实听.html');
+for(const name of ['配音进度','逐题核对','已找回选项','待录台词','题干与讲解']){
+  await include('.var/voice-report/'+name+'.csv','核对表/'+name+'.csv');
+}
 await include('docs/局域网版.md','先读我.md');
 await include('docs/MCP.md','MCP.md');
 const {name,type,version,engines}=JSON.parse(await readFile('package.json'));

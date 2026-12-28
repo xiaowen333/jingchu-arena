@@ -1,3 +1,5 @@
+import {moreReading} from './listen-related.js';
+import {listenChoices} from './listen-choices.js';
 import {nativeIDs,quotePanel,quotes} from './voices-in-quiz.js';
 import {recordedCards} from './quiz-dub.js';
 import {QUIZ, BOARD} from './data.js';
@@ -155,6 +157,6 @@ export function studyHTML(run,readButton='',prefs={}) {
       <i>${'甲乙丙'[i]}</i><strong>${q[option+1]}</strong>
       ${kind?icon(kind==='hit'?'check':'close'):!answered?icon('next'):''}</button>`;
     }).join('')}</div>
-    ${answered?`<div class="explain ${correct?'hit':'miss'}" role="status"><b>${correct?'答对咧！':'正确答案是「'+q[1]+'」'}</b><p>${q[4]}</p>${quotePanel(card.id,prefs)}</div>
+    ${answered?`<div class="explain ${correct?'hit':'miss'}" role="status"><b>${correct?'答对咧！':'正确答案是「'+q[1]+'」'}</b><p>${q[4]}</p>${listenChoices(card.id,prefs,card.order)}${quotePanel(card.id,prefs)}${moreReading(card.id,prefs)}</div>
       <div class="actions">${controls}</div>`:''}`];
 }

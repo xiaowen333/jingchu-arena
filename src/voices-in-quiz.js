@@ -2,14 +2,18 @@
 import {esc,icon} from './art.js';
 import {archive as data,recorded,credit} from './stories.js';
 
-export const quotes=Object.fromEntries(Object.entries(data.quotes||{}).map(([q,item])=>{
+function segment(item,key){
   const clip=recorded[item.clip]||data.examples[item.clip];
   const start=clip.start+item.from;
-  return [q,{...item,key:'voice'+q,by:data.sources[clip.source],audio:clip.audio,
-    start,end:start+item.length}];
-}));
+  return {...item,key,by:data.sources[clip.source],audio:clip.audio,start,end:start+item.length};
+}
+export const quotes=Object.fromEntries(Object.entries(data.quotes||{}).map(([q,item])=>
+  [q,segment(item,'voice'+q)]));
+export const words=Object.fromEntries(Object.entries(data.words||{}).map(([id,item])=>
+  [id,segment(item,'word'+id)]));
 export const nativeIDs=Object.keys(quotes).map(Number);
-export const spokenQuotes=Object.fromEntries(Object.values(quotes).map(item=>[item.key,item]));
+export const spokenQuotes=Object.fromEntries([...Object.values(quotes),...Object.values(words)]
+  .map(item=>[item.key,item]));
 export function quotePanel(q,prefs){
   const item=quotes[q];
   if(!item)return '';

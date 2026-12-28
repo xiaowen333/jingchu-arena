@@ -198,7 +198,8 @@ export const listenButton=(v,s,prefs)=>{
     const parts=speakable(spec,prefs,true);
     if(!parts.length)return `<button class="read-aloud add-voice" data-action="voicebook" data-value="${spec.question*5+(spec.id==='detail'?4:0)}" aria-label="我来配音">${icon('mic')}<span>我来配</span></button>`;
     const agent=parts.some(item=>item.source==='ai');
-    spec.label=(agent?'AI ':'自录 ')+(spec.id==='detail'?'讲解':parts[0].slot===0?'选项':parts.length===1?'读题':'听题');
+    const who=agent?'AI ':parts.some(item=>item.source==='native')?'原声 ':'自录 ';
+    spec.label=who+(spec.id==='detail'?(parts[0].key.endsWith('_1')?'答案':'讲解'):parts[0].slot===0?'选项':parts.length===1?'读题':'听题');
   }
   if(spec&&hasNarratives&&prefs.local&&v.type==='gallery'){
     const personal=prefs.personal&&getClip(spec.id);
@@ -215,14 +216,19 @@ let mainPrefs,duck=()=>{},playLocal=()=>null,playBuiltIn=()=>null;
 export const dubbed=prefs=>prefs.local&&prefs.dub!==false;
 const hasSpeech=(prefs,id)=>!!(dubbed(prefs)&&DUB_TEXT[id]||prefs.local&&prefs.personal&&getClip(id));
 export let recordingsReady=Promise.resolve();
-const pauseLabels={original:'停止原声',human:'停止自录',ai:'停止 AI'};
+const pauseLabels={native:'停止原声',original:'停止原声',human:'停止自录',ai:'停止 AI'};
 function liveButton(activeLabel,source){
-  document.querySelectorAll('[data-action=listen],[data-action=audition],[data-action=phrase],[data-action=quote]').forEach(button=>{
+  document.querySelectorAll('[data-action=listen],[data-action=audition],[data-action=phrase],[data-action=quote],[data-action=hear-word],[data-action=hear-related]').forEach(button=>{
     const on=activeLabel&&activeLabel===button;
     button.setAttribute('aria-pressed',String(!!on));
     const span=button.querySelector('span');
     if(!span)return;
     if(!button.dataset.base)button.dataset.base=span.textContent;
+    if(button.dataset.action==='hear-word'){
+      span.textContent=on?'停止':button.dataset.base;
+      button.setAttribute('aria-label',(on?'停止':'听')+button.dataset.source+'「'+button.dataset.word+'」');
+      return;
+    }
     span.textContent=on?(pauseLabels[source]||'停止'):button.dataset.base;
     button.setAttribute('aria-label',span.textContent);
   });

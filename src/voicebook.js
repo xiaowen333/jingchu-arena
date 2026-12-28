@@ -1,6 +1,9 @@
 // This dialog is the only part of the game with a microphone control.
 // Closing it releases the stream and discards unconfirmed takes.
 import {icon,sceneIcon,esc} from './art.js';
+import {mountTakes} from './takes.js';
+import {remainingCards} from './recording-list.js';
+import {words} from './voices-in-quiz.js';
 import {take,gaps,cardKeys} from './quiz-dub.js';
 import {studioGroups as cueGroups,recordingIds as validCues,recordingsReady} from './guide.js';
 import {MAX_SECONDS,getClip,clipCount,clipDuration,commitClips,decodeClip,exportPack,importPack} from './recordings.js';
@@ -37,6 +40,20 @@ export function mountVoicebook(dialog,prefs,wanted){
     tab=slot===4?9:slot>0?8:7;
     index=tab===8?q*3+slot-1:q;
   }
+  let leaveTakes;
+  function continuous(n){
+    stopPreview();phase='group';
+    leaveTakes=mountTakes(panel,{
+      cards:remainingCards(),wanted:n,muted:prefs.muted,
+      play:(pcm,done)=>playRecording(pcm,prefs.volume,done),
+      back:current=>{
+        leaveTakes();leaveTakes=null;
+        const line=gaps().find(k=>Math.floor(k/5)===current-1);
+        goToLine(line??(current-1)*5);
+        phase='idle';paint();
+      }
+    });
+  }
   goToLine(wanted);
   function cardControls(id,disabled){
     const match=/^card(\d+)_([0-4])$/.exec(id);
@@ -46,7 +63,7 @@ export function mountVoicebook(dialog,prefs,wanted){
     const buttons=q<0?'':`<section class="record-card">
       ${cardKeys[q].map((key,i)=>{
         const label=['题干','选项一','选项二','选项三','讲解'][i];
-        const title=getClip(key)?'自录':take(key)?'内置':'待录';
+        const title=getClip(key)?'自录':words[key]?'原声':take(key)?'内置':'待录';
         return `<button data-voice="jump" data-n="${5*q+i}" ${disabled}
           aria-pressed="${key===id}" title="${label} · ${title}">${label}<small>${title}</small></button>`;
       }).join('')}
@@ -84,7 +101,7 @@ export function mountVoicebook(dialog,prefs,wanted){
       tab===2&&prefs.readQuiz?'自动读题时会优先读题，关闭自动读题即可听报站。':
       !recordingAvailable?'当前浏览器不能直接录音，可以选取本机的 MP3 或 WAV。':
       tab===1?'双骰报合计点数。请把点数读得简明、清楚。':'照着读，或用家乡话说。每句最多 18 秒。';
-    const builtIn=tab<7||take(c.id);
+    const builtIn=tab<7||words[c.id]||take(c.id);
     const hasClip=audio&&['idle','preview'].includes(phase);
     panel.innerHTML=`<div class="studio-tabs" role="group" aria-label="台词类别">
       ${cueGroups.map(([label,items],i)=>`<button data-voice="tab" data-n="${i}" aria-pressed="${i===tab}" ${disabled}>${label}<small>${items.filter(v=>getClip(v.id)).length}/${items.length}</small></button>`).join('')}
@@ -95,7 +112,7 @@ export function mountVoicebook(dialog,prefs,wanted){
         <button data-voice="next" aria-label="下一句" ${disabled}>${icon('next')}</button>
       </div>
       <div class="cue-script">
-        <div>${c.place?sceneIcon(c.place):icon(tab===1?'die':'mic')}${builtIn?`<button data-voice="sample" aria-pressed="${!!(sample&&stopPlayback)}" ${busy||prefs.muted?'disabled':''}>${icon(sample?'stop':'volume')}${sample?'停止':'听内置配音'}</button>`:'<small>等你来配音</small>'}<small>${index+1} / ${list.length}</small></div>
+        <div>${c.place?sceneIcon(c.place):icon(tab===1?'die':'mic')}${builtIn?`<button data-voice="sample" aria-pressed="${!!(sample&&stopPlayback)}" ${busy||prefs.muted?'disabled':''}>${icon(sample?'stop':'volume')}${sample?'停止':words[c.id]?'听街坊原声':'听内置配音'}</button>`:'<small>等你来配音</small>'}<small>${index+1} / ${list.length}</small></div>
         <p>“${esc(c.text)}”</p>
         ${cardControls(c.id,disabled)}
       </div>
@@ -107,6 +124,7 @@ export function mountVoicebook(dialog,prefs,wanted){
       <div class="actions studio-actions">${controls()}</div>
       <input type="file" data-audio accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" hidden>
       <input type="file" data-pack accept=".json,application/json" hidden>
+      ${gaps().length?`<button class="record-by-question" data-voice="group" ${disabled}>${icon('mic')}<b>按题连录</b><span>一句接一句，录完再听</span>${icon('next')}</button>`:''}
       <div class="pack-controls">
         <b>配音包 · ${clipCount()} 句</b>
         <button data-voice="import" ${disabled}>${icon('import')}导入</button>
@@ -194,7 +212,7 @@ export function mountVoicebook(dialog,prefs,wanted){
     sample=builtin;
     const done=()=>{sample=false;stopPlayback=null;paint(notice);};
     const fail=()=>{sample=false;stopPlayback=null;paint('当前浏览器不能播放这段配音。');};
-    stopPlayback=builtin?playDub(cue().id,prefs.volume,done,fail):playRecording(audio,prefs.volume,done);
+    stopPlayback=builtin?playDub(words[cue().id]?.key||cue().id,prefs.volume,done,fail):playRecording(audio,prefs.volume,done);
     if(!stopPlayback)sample=false;
     paint(stopPlayback?notice:'当前不能播放，请在支持音频的浏览器中打开。');
   }
@@ -212,6 +230,11 @@ export function mountVoicebook(dialog,prefs,wanted){
     const n=cueGroups[tab][1].length;
     switch(name){
       case 'tab':tab=Number(btn.dataset.n);index=0;paint();break;
+      case 'group':{
+        const key=/^card(\d+)_/.exec(cue().id);
+        continuous(key?Number(key[1])+1:undefined);
+        break;
+      }
       case 'jump':goToLine(Number(btn.dataset.n));paint();break;
       case 'prev':case 'next':index=(index+n+(name==='next'?1:-1))%n;paint();break;
       case 'pick':panel.querySelector('[data-audio]').click();break;
@@ -237,9 +260,13 @@ export function mountVoicebook(dialog,prefs,wanted){
   document.addEventListener('visibilitychange',hidden);
   window.addEventListener('pagehide',hidden);
   paint();
-  recordingsReady.then(()=>{if(!closed){phase='idle';paint();}});
+  recordingsReady.then(()=>{
+    if(closed)return;
+    if(wanted?.session&&gaps().length)continuous(wanted.session);
+    else{phase='idle';paint();}
+  });
   return ()=>{
-    closed=true;cancel();
+    closed=true;leaveTakes?.();cancel();
     panel.removeEventListener('click',click);
     panel.removeEventListener('change',select);
     document.removeEventListener('visibilitychange',hidden);

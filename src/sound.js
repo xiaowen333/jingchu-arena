@@ -162,6 +162,7 @@ const spokenBuffers=new Map();
 const revisions=typeof __QUIZ_REVISIONS__==='undefined'?{}:__QUIZ_REVISIONS__;
 function decodeLine(key){
   const parts=take(key);
+  if(parts?.shared&&!parts.file)return decodeLine(parts.sourceKey);
   const quote=spokenQuotes[key];
   if(quote)key='excerpt-'+quote.clip;
   if(parts)key=parts.file;
@@ -232,7 +233,7 @@ export function playDub(key,volume,onDone,onError,onStart,offset=0) {
       gain.gain.setValueAtTime(0,at);
       gain.gain.linearRampToValueAtTime(volume,at+.009);
     }
-    if(original){
+    if(original||piece?.shared&&!piece.whole){
       // Preserve the original cadence. Soften only the edges of a partial excerpt.
       if(from===0)gain.gain.setValueAtTime(volume,at);
       gain.gain.setValueAtTime(volume,at+piece.length-.025);

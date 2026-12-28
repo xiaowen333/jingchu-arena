@@ -2,6 +2,7 @@
 @import './stories.css';
 @import './voyage.css';
 @import './arena.css';
+@import './takes.css';
 @font-face{font-family:Brush;src:url(../assets/brush.woff) format('woff');font-display:swap}
 :root{
   --ink:#292b25;--teal:#164f4a;--deep:#123f3e;--red:#bf3c25;--gold:#b5813d;
@@ -1825,3 +1826,27 @@ button.read-aloud.add-voice{color:#8d5120;background:#fff4d9}
 .q-index-row [data-action=voicebook]{align-self:center;flex-direction:column;min-width:3.3em;min-height:3.6em;gap:.22em;border-radius:.72em;background:#ffedc9;color:#79421f;font-size:.85em;font-weight:660}
 .q-results .caption{border-top:1px dashed #dabb83;margin-top:0;padding-top:.7em;color:#71502f}
 @media(max-width:375px){.q-filters{gap:.3em}.q-index-row button:first-child{gap:.45em}.q-search{padding:0 .62em}.q-filters button{font-size:.85em}}
+
+/* Sound stays on the answer side when only a few choices have a recording. */
+.hear-choices{min-width:0;margin:.72em 0 .5em;text-align:left}
+.hear-choices>div{display:flex;gap:.42em;flex-wrap:wrap;justify-content:flex-start}
+.hear-choices button{display:flex;align-items:center;gap:.35em;max-width:100%;min-height:40px;padding:.5em .72em;color:#235448;font-size:.89em;line-height:1.3;background:#faf5e5;border:1px solid #dacead;border-radius:.7em}
+.hear-choices button .icon{width:1.1em;height:1.1em;flex:none}
+.hear-choices button span{font-weight:700;overflow-wrap:anywhere}
+.hear-choices button small{font-size:.84em;opacity:.89;white-space:nowrap}
+.hear-choices button[data-kind=native]{background:#e3efdd;border-color:#b1cda9}
+.hear-choices button:hover{border-color:#407e5b}
+.hear-choices button[aria-pressed=true]{background:#14594c;color:#fff9dc;border-color:#14594c}
+.hear-choices summary{width:fit-content;cursor:pointer;font-size:.83em;color:#4b6846;line-height:1.8;margin-top:.23em}
+.hear-choices details :is(p,b){display:block;font-size:.88em;line-height:1.55;color:#435746;margin:.4em 0;overflow-wrap:anywhere}
+.hear-choices details a{color:#125943;text-decoration:underline;text-underline-offset:2px}
+
+.more-reading{margin:.64em 0 0;border-top:1px dashed #c9b183;padding:.45em 0 .12em;text-align:left;line-height:1.6}
+.more-reading summary{font-size:.9em;cursor:pointer;color:#78431d;line-height:1.8;font-weight:650}
+.more-reading>div{display:flex;gap:.4em;align-items:center;justify-content:space-between;margin:.57em 0 .44em;color:#1b5b50;font-size:.9em}
+.more-reading button{display:flex;gap:.38em;align-items:center;color:#155a4d;background:#edecd4;border:1px solid #b9c999;padding:.64em .84em;min-height:36px;border-radius:1.5em}
+.more-reading button[aria-pressed=true]{background:#913c21;color:#fff8e4}
+.more-reading button,.hear-choices button{transition:transform .15s,box-shadow .15s}
+.more-reading button .icon{width:1.05em;height:1.05em}
+.more-reading[open] p{font-size:.92em;font-weight:500;margin:.33em 0;color:#4d4938;line-height:1.64}
+.more-reading[open] p:first-of-type{color:#243c32;font-weight:700}

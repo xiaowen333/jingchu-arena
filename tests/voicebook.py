@@ -62,7 +62,8 @@ def studio_test(browser,url):
         use('prev');assert p.locator('[data-line]').input_value()==str(count-1)
         use('next');assert p.locator('[data-line]').input_value()=='0'
     tab(3);line(1);assert '一钟双音' in p.locator('.cue-script').inner_text()
-    assert '249' in p.locator('.record-gaps').inner_text()
+    gap_total=221 if p.locator('#narratives').count() else 223
+    assert str(gap_total) in p.locator('.record-gaps').inner_text()
     p.locator('.record-gaps button').click()
     assert p.locator('.record-card button').count()==5
     assert '待录' in p.locator('.record-card button[aria-pressed=true]').inner_text()

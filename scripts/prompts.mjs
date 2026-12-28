@@ -1,7 +1,8 @@
 // Actor-friendly cue list. It contains no device, player or recording data.
-import {writeFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {studioGroups as cueGroups,lines} from '../src/guide.js';
 import {take} from '../src/quiz-dub.js';
+const {words}=JSON.parse(await readFile(new URL('../study/phonemica/voices/quotes.json',import.meta.url),'utf8'));
 const rows=[['配音台类别','序号','场合','武汉口语参考台词','释义参考','建议读法','录音编号','游戏内置']];
 const direction={welcome:'像招呼街坊出门，带笑，尾音干脆。',quiz:'问朋友一个问题，句末微微上扬。',
   study:'鼓励尝试，轻快。',buy:'像朋友给建议，留一点等回答的停顿。',deal:'一锤定音，简短。',rent:'善意提醒，语气轻松。',
@@ -24,7 +25,9 @@ for(const [category,group] of cueGroups){
       id.startsWith('phrase')?'用武汉街坊拉家常的口气，像在对身边的人讲话。':
       id.startsWith('stop')?'先让人听清地名，再像带路一样自然。':
       id.startsWith('good')?'真心称赞，声音明亮。':'温和鼓励，给人再试一次的信心。');
-    const status=id.startsWith('card')&&!take(id)?'待录':'AI 试配';
+    const clip=take(id);
+    const status=words[id]?(clip?'原声点听 · AI 整组':'学习版原声点听'):
+      clip?.shared?'已有 AI 录音':id.startsWith('card')&&!clip?'待录':'AI 试配';
     rows.push([category,i+1,name,text,mandarin===text?'':mandarin,note,id,status]);
   });
 }
