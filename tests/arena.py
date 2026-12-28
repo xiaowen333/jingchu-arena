@@ -152,6 +152,16 @@ def multiplayer(browser,url,ai):
     q=a.locator('.real-turn .question').inner_text()
     assert '米铺' in a.locator('.choices').inner_text()
     capture(a,'oral')
+    # Both seats can read the same source and shuffled choices. The agent
+    # should have neither a marked answer nor a move on the human's turn.
+    a.locator('.tale-player summary').click()
+    transcript=a.locator('.tale-player details p').inner_text()
+    choices=a.locator('.real-turn .answer-option strong').all_inner_texts()
+    other=ai('view',code=code)
+    prompt=other['prompt']
+    assert transcript and prompt['transcript']==transcript
+    assert prompt['question']==q and prompt['options']==choices
+    assert not other['legal'] and {'answer','correct','fact'}.isdisjoint(prompt)
     a.reload()
     a.wait_for_selector('.real-turn')
     assert a.locator('.real-turn .question').inner_text()==q

@@ -474,9 +474,22 @@ def sizes(b,url):
           }
         }""")
         assert not result,(w,h,result)
+    # The last button used to extend past the right edge when the round
+    # counter reached its widest value on a narrow phone.
+    p.set_viewport_size(dict(width=320,height=678))
+    last=state(p)
+    last.update(round=100,limit=100)
+    p.evaluate('([k,s])=>localStorage.setItem(k,JSON.stringify(s))',[DATA_KEY,last])
+    p.reload()
+    p.wait_for_selector('.city-view.loaded')
+    p.evaluate('document.fonts.ready')
+    assert p.locator('.top .counter').inner_text().count('100')==2
+    invite=p.locator('#tools .arena-tool')
+    assert invite.is_visible() and invite.evaluate('e=>e.getBoundingClientRect().right<=innerWidth')
+    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert not errors,errors
     p.close()
-    print('25 viewport sizes: toolbar, controls and roll button fit OK',flush=True)
+    print('25 viewport sizes plus 100/100 on a 320px phone: toolbar, controls and roll button fit OK',flush=True)
 
 def match(b,url):
     p,errors=session(b,url,'#play',1024,768,True)
