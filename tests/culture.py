@@ -6,6 +6,8 @@ from pathlib import Path
 def culture(browser,url,key):
     p=browser.new_page(viewport={'width':390,'height':844})
     p.set_default_timeout(6500)
+    # The single-file build carries its entire audio archive on every reload.
+    p.set_default_navigation_timeout(40000)
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     legacy=os.environ.get('JINGCHU_LEGACY')

@@ -37,6 +37,7 @@ def local_server():
 
 def play(page,url):
     page.set_default_timeout(6500)
+    page.set_default_navigation_timeout(40000)
     errors,external=[],[]
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('request',lambda r: external.append(r.url[:120]) if not r.url.startswith((url,'data:','blob:')) else None)
@@ -84,8 +85,14 @@ def play(page,url):
     click('speed',4);click('reduce');click('skipBots');click('sound');click('autoMove')
     # Test the original economic path with optional travel prompts disabled.
     click('tourMode',0)
-    click('speech');click('guide');click('ambient');click('back')
-    expected=dict(world=False,light='auto',voices='mix' if page.locator('#narratives').count() else 'guide',speed=4,sound=False,reduce=True,skipBots=True,autoMove=True,scene='auto',
+    click('speech');click('guide');click('ambient')
+    # This scenario checks the standard economic path, including the text
+    # quiz stops. The listening path is exercised separately in city.py.
+    if page.locator('#narratives').count():
+        assert page.locator('[data-action=voices][data-value=mix]').get_attribute('aria-pressed')=='true'
+        click('voices','guide')
+    click('back')
+    expected=dict(world=False,light='auto',voices='guide',speed=4,sound=False,reduce=True,skipBots=True,autoMove=True,scene='auto',
                   tourMode=0,hd=False,muted=False,guide=False,caption=True,local=True,dub=True,
                   readQuiz=False,volume=.72,ambient=False,personal=True)
     assert page.evaluate('k=>JSON.parse(localStorage.getItem(k))',SETTINGS_KEY)==expected
@@ -275,6 +282,7 @@ def dice_playback(browser,url):
     """Observe real DOM updates and emitted footstep notes, independent of engine helpers."""
     page=browser.new_page(viewport={'width':1280,'height':800})
     page.set_default_timeout(7000)
+    page.set_default_navigation_timeout(40000)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.add_init_script("""(()=>{
@@ -392,7 +400,7 @@ def standalone_smoke(browser):
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('request',lambda r:requests.append(r.url[:72]) if not r.url.startswith(('data:','blob:')) else None)
     page.set_default_timeout(6000)
-    page.set_content(HTML.read_text(encoding='utf-8'))
+    page.set_content(HTML.read_text(encoding='utf-8'),timeout=40000)
     page.evaluate('document.fonts.ready')
     assert page.locator('.cell').count()==44
     page.locator('.city-view.loaded').wait_for()

@@ -2,7 +2,7 @@
 // recording as a single oral-history excerpt, never a voice for game text.
 import {esc,icon} from './art.js';
 const data=typeof document!=='undefined'&&document.getElementById('narratives');
-const archive=data?JSON.parse(data.textContent):{stories:[],sources:{}};
+export const archive=data?JSON.parse(data.textContent):{stories:[],sources:{}};
 export const stories=archive.stories.map((s,index)=>({...s,index,by:archive.sources[s.source]}));
 export const hasNarratives=stories.length>0;
 export const recorded=Object.fromEntries(stories.map(s=>[s.id,s]));
@@ -19,7 +19,7 @@ export function credit(card){
   const {by,start,end}=card;
   return `<b>${esc(by.speaker)} · ${by.region} · ${by.year}</b>
     <p>乡音苑 Phonemica　<a href="${esc(by.url)}" ${link}>《${by.title}》</a>　${nativeTime(start)}–${nativeTime(end)}</p>
-    <p>原速节选，轻度降噪、音量平衡、淡入淡出、转码，另加分句字幕与听题。编者为 Kellen Parker van Dam、Steve Hansen、Qi Jiayao。</p>
+    <p>原速连续节选，低频过滤、音量平衡、淡入淡出、转码。字幕和听题为游戏整理。编者为 Kellen Parker van Dam、Steve Hansen、Qi Jiayao。</p>
     <p><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" ${link}>CC BY-NC-SA 4.0</a> · 署名、非商业性使用、相同方式共享。场景为游戏创作。</p>`;
 }
 export const onlyPeople=prefs=>hasNarratives&&prefs.voices==='only'&&prefs.local;

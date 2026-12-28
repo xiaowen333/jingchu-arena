@@ -4,6 +4,8 @@ import times from '../assets/quiz/times.json' with {type:'json'};
 import lobby from '../assets/arena/lines.json' with {type:'json'};
 import { QUIZ } from './data.js';
 import { getClip } from './recordings.js';
+import { quotes } from './voices-in-quiz.js';
+import { useStories } from './stories.js';
 export const lobbyLines=lobby;
 export const keyFor=(id,index)=>'card'+id+'_'+index;
 export const take=(key)=>{
@@ -38,9 +40,15 @@ export function speakable(spec,prefs,manual=false){
     const key=keyFor(spec.question,i),source=canRead(key);
     return source&&{key,slot,source};
   };
+  const quote=quotes[spec.question];
+  const original=quote&&{key:quote.key,slot:-1,source:'original'};
+  if(spec.id==='quote')return original?[original]:[];
   if(spec.id==='detail'){
     const fact=entry(4);
-    return [fact||entry(1)].filter(Boolean);
+    const lesson=[fact||entry(1)].filter(Boolean);
+    if(!original||manual||fact?.source==='human'||!useStories(prefs))return lesson;
+    if(quote.direct||!fact)return [original];
+    return [original,...lesson];
   }
   const head=entry(0);
   const answers=spec.order.map((index,slot)=>entry(1+index,slot));

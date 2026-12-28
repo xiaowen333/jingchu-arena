@@ -308,9 +308,15 @@ def sound_questions(browser,url):
             seen.add(q)
             p.evaluate('window.cues=[]')
             clue.click()
-            p.wait_for_function('cues.some(s=>!s.loop&&s.power>0)')
+            # The question itself is now a separate MP3. An in-flight
+            # decode may have started after the counter was reset. Select
+            # only sources whose exact interval belongs to the sound bank.
+            clips=list(CUTS.values())
+            samples='cues.filter(s=>!s.loop&&cuts.some(c=>s.offset===c[0]&&s.length===c[1]))'
+            p.wait_for_function('cuts=>'+samples+'.some(s=>s.power>0)',arg=clips)
             assert clue.get_attribute('aria-pressed')=='true'
-            audible=p.evaluate('cues.filter(s=>!s.loop)')
+            audible=p.evaluate('cuts=>'+samples,clips)
+            assert p.evaluate('dubEvents.every(e=>e.until||e.aborted)')
             assert all(s['power']>0 for s in audible)
             if q==241:assert len(audible)==2 and abs(audible[1]['rate']/audible[0]['rate']-1.2)<.003
             if q==242:assert len(audible)==4
@@ -403,7 +409,7 @@ def sound_tour(browser,url):
             dest=Path(os.environ['JINGCHU_SHOTS'])
             dest.mkdir(exist_ok=True,parents=True)
             p.wait_for_timeout(260)
-            p.locator('dialog').screenshot(path=dest/('sound-'+str(tag)+'.png'))
+            p.locator('dialog[open]').screenshot(path=dest/('sound-'+str(tag)+'.png'))
     for i,(card,sound) in enumerate([(247,'oil'),(248,'bells'),(243,'qin'),(246,'opera'),
                                     (245,'tea'),(249,'wood'),(242,'drum'),(244,'loom'),(241,'bell')]):
         if i:trip(i).click()

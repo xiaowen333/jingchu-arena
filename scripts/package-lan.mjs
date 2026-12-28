@@ -23,6 +23,7 @@ for(const name of [
   'arena/engine.js','arena/http.js','arena/service.js','arena/sqlite.mjs','arena/storage.js',
   'src/game.js','src/data.js','src/listening.js','src/curriculum.js',
   'mcp/stdio.mjs','mcp/protocol.js','study/phonemica/long/stories.json','study/phonemica/README.md',
+  'study/phonemica/voices/quotes.json',
   'public/index.html','public/live.html','public/study.flag','public/manifest.json',
   'assets/OFL.txt','assets/THREE-LICENSE.txt','assets/QR-LICENSE.txt','配音台词.csv'
 ])await include(name);

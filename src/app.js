@@ -11,8 +11,9 @@ import { mountSoundtrip } from './soundtrip.js';
 import { mountVoicebook } from './voicebook.js';
 import { play, playNote, playRecording, playDub, playObject, silenceEffects, audioEnabled, unlock, ambientScene, duckEffects, clearClue, playClue } from './sound.js';
 import { mountGallery, EXHIBITS } from './gallery.js';
-import { initGuide,canRead,stopTalking,announce,cueOnOpen,dialogSpeech,rollWords,feedback,reportingRoll,phraseSpeech,listenSpec } from './guide.js';
-import { recordAnswer, beginStudy, studyAnswer } from './learning.js';
+import { initGuide,recordingsReady,canRead,stopTalking,announce,cueOnOpen,dialogSpeech,rollWords,feedback,reportingRoll,phraseSpeech,listenSpec } from './guide.js';
+import { recordAnswer, beginStudy, studyAnswer, pickQuestion } from './learning.js';
+import {catalogFor,advanceCatalog,mountCatalog,quizAddress} from './question-index.js';
 
 import {HEARING} from './curriculum.js';
 import {PLACE_SOUNDS} from './place-sounds.js';
@@ -256,6 +257,7 @@ function showView(focusAction) {
   dialog.className='modal type-'+view.type;
   dialog.innerHTML=dialogHTML(view,s,prefs,draft,durable,views.length>1);
   if(!wasOpen) dialog.showModal();
+  if(view.type==='catalog')mountCatalog(dialog,view.value);
   if(view.type==='speech'){
     const stories=dialog.querySelector('.oral-history');
     if(stories){
@@ -496,6 +498,20 @@ function command(action,v,button) {
       }
       break;
     case 'school':open('school');break;
+    case 'catalog':open('catalog',catalogFor());break;
+    case 'pick-question':{
+      const onCard=nowView()?.type==='study'&&nowView().value.key==='picked';
+      const parent=views[views.length-(onCard?2:1)];
+      if(parent?.type!=='catalog')break;
+      const selected=pickQuestion(v,advanceCatalog(parent.value,v));
+      if(!selected)break;
+      if(onCard){
+        parent.scroll=0;
+        nowView().value=selected;nowView().scroll=0;
+        showView();announce(cueOnOpen(nowView(),s,prefs));
+      }else open('study',selected);
+      break;
+    }
     case 'start-study':
     case 'again':{
       const study=beginStudy(v,nowView()?.observation,prefs);
@@ -515,10 +531,14 @@ function command(action,v,button) {
       const ok=studyAnswer(view.value,v);
       if(ok===undefined)break;
       if(ok)playObject('plucks',{rate:1.27,level:.65});else play('expense');
-      showView('next-study');
+      showView(view.value.key==='picked'?'pick-question':'next-study');
       const reading=dialogSpeech(view,s,true);
-      announce((prefs.readQuiz||view.value.key==='voiced')&&canRead(reading,prefs)?reading:{id:feedback(ok)});
-      dialog.querySelector('.explain')?.scrollIntoView({block:'nearest'});break;
+      announce((prefs.readQuiz||['voiced','locals'].includes(view.value.key))&&canRead(reading,prefs)?reading:{id:feedback(ok)});
+      // Keep the next action reachable below the transcript on short screens.
+      const pane=dialog.querySelector('.dialog-body');
+      if(pane.querySelector('.speaker-quote'))pane.scrollTop=pane.scrollHeight;
+      else pane.querySelector('.explain')?.scrollIntoView({block:'nearest'});
+      break;
     }
     case 'next-study':{
       const view=nowView();
@@ -571,6 +591,7 @@ function command(action,v,button) {
       break;
     }
     case 'listen':announce(listenSpec(nowView(),s,prefs),button);break;
+    case 'quote':announce({id:'quote',question:v},button);break;
     case 'phrase':{
       const phrase=phraseSpeech(v);
       if(phrase)announce({...phrase,explicitWuhan:true},button);
@@ -687,8 +708,8 @@ document.addEventListener('click',e=>{
   if(el.disabled||!el.isConnected) return;
   const {action,value}=el.dataset;
   unlock();
-  if(!['roll','fast','target','choose','sound','double','note','demo','answer-study','muted','listen','audition','phrase','clue','text-clue','spot-sound','oral'].includes(action)) play('tap');
-  if(['choose','answer-study','next-study','listen','phrase','gallery','audition'].includes(action)){
+  if(!['roll','fast','target','choose','sound','double','note','demo','answer-study','muted','listen','quote','audition','phrase','clue','text-clue','spot-sound','oral'].includes(action)) play('tap');
+  if(['choose','answer-study','next-study','listen','quote','phrase','gallery','audition'].includes(action)){
     stopClueButton();
     if(!instrument())silenceEffects();
   }
@@ -724,17 +745,24 @@ function startExpedition(mode,index=0,wait=false){
   if(rect.top<0||rect.bottom>innerHeight)stage.scrollIntoView({block:'center'});
 }
 const storyId=hash=>/^#wuhan(?:\/[a-z]+)?$/.test(hash);
-const listenFirst=arena.hash()||['#listen','#voices','#river','#speech','#quiz','#studio'].includes(window.location.hash)||storyId(location.hash);
+const listenFirst=arena.hash()||['#listen','#voices','#river','#speech','#studio'].includes(window.location.hash)||quizAddress(location.hash)||storyId(location.hash);
 refresh(!listenFirst);
 function listenLink(){
   const {hash}=window.location;
   if(arena.hash()){arena.open();return;}
   if(arena.active)return;
   if(nowView()?.type==='voicebook')return;
-  if(['#speech','#quiz','#studio'].includes(hash)){
+  const targetQuiz=quizAddress(hash);
+  if(targetQuiz||['#speech','#studio'].includes(hash)){
     if(exploring)cityMode('home');
     closeAll(false);
-    open(hash==='#quiz'?'school':hash==='#studio'?'voicebook':'speech');return;
+    if(!targetQuiz){open(hash==='#studio'?'voicebook':'speech');return;}
+    if(targetQuiz.type==='school'){open('school');return;}
+    const index=catalogFor(targetQuiz.id);
+    views.push({type:'school'});
+    if(targetQuiz.type==='catalog'){open('catalog',index);return;}
+    views.push({type:'catalog',value:index});
+    open('study',pickQuestion(targetQuiz.id,advanceCatalog(index,targetQuiz.id)));return;
   }
   if(storyId(hash)||hash==='#river'){
     const id=hash.slice('#wuhan/'.length);
@@ -754,6 +782,14 @@ function listenLink(){
     dialog.querySelector('.oral-history')?.scrollIntoView({block:'nearest'});
   }else open(target,target==='soundtrip'?'intro':0);
 }
-if(listenFirst)listenLink();
+if(quizAddress(location.hash)){
+  // A direct link can open before IndexedDB has supplied personal recordings.
+  // Wait before calculating the available questions and the replay label.
+  const initial=location.hash;
+  clearTimeout(timer);
+  recordingsReady.then(()=>{
+    if(location.hash===initial&&!nowView()&&!arena.active)listenLink();
+  });
+}else if(listenFirst)listenLink();
 window.addEventListener('hashchange',listenLink);
 if(!durable && !dialog.open) notify('浏览器未开启存储，可在设置中导出存档。');

@@ -21,10 +21,29 @@
 .recorded-story section,.walk-credit{padding:1em;font-size:.914em;border-top:1px solid #ad9059ab;line-height:1.65}
 .recorded-story section p,.walk-credit p{margin:.25em auto}
 .recorded-story a,.walk-credit a{color:inherit;text-decoration:underline;text-underline-offset:.15em}
-.board .welcome-story{position:absolute;z-index:9;left:50%;top:15%;translate:-50% 0;margin:0;width:min(94%,460px);background:#104340f7;border-color:#ffdf95;box-shadow:0 .3em 1.36em #131b1e4d;color:#fff8dd;font-size:clamp(12px,min(1.671cqw,2.25cqh),18px);max-height:66%;overflow:auto}
+/* Keep the welcome strip inside the open centre of the flat board. The
+   3D board also needs room at the sides for tours and camera controls. */
+.board .welcome-story{position:absolute;z-index:9;left:50%;top:max(19%,3.62em);translate:-50% 0;margin:0;width:min(94%,460px);background:#104340f7;border-color:#ffdf95;box-shadow:0 .3em 1.36em #131b1e4d;color:#fff8dd;font-size:clamp(12px,min(1.671cqw,2.25cqh),18px);max-height:42%;overflow:auto;pointer-events:auto}
+body.world .welcome-story{left:53%;top:15%;width:min(460px,calc(100% - 20em));max-height:57%}
+@container gameboard (max-width:615px) and (min-height:421px){
+  body.world .welcome-story{left:44%;top:max(18%,6.7em);width:81%;max-height:50%}
+}
+@container gameboard (max-height:420px){
+  body.world .welcome-story{top:18%;left:54%;width:min(460px,calc(100% - 16em));max-height:53%}
+}
 .welcome-story .story-control b,.welcome-story section b{color:#ffdc85}
 .welcome-story [data-narrate=exit]{font-size:1.31em}
-@media(max-width:600px){.board .welcome-story{top:19%}.recorded-story .story-control{gap:.52em}.recorded-story{font-size:.9em}}
+.welcome-story{container:welcome / inline-size}
+.welcome-story small{white-space:nowrap}
+@container welcome (max-width:274px){
+  .welcome-story .story-control{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;padding:.45em .72em;row-gap:.26em}
+  .welcome-story .story-inset{display:contents}
+  .welcome-story .story-inset b{font-size:.94em;gap:.36em}
+  .welcome-story .story-control p{grid-area:2/1/3/-1;margin:0;text-wrap:pretty}
+  .welcome-story .story-control [data-narrate=toggle]{width:2.02em;font-size:1.1em}
+}
+@container welcome (max-width:220px){.welcome-story .story-inset small{display:none}}
+@media(max-width:600px){.recorded-story .story-control{gap:.52em}.recorded-story{font-size:.9em}}
 body.world .board:is([data-view=fly],[data-view=river]) :is(.cell,.city-fun){display:none!important}
 body.city-trip .side{pointer-events:none}
 .city-experience{position:absolute;inset:0;display:block;overflow:hidden;color:#fff7d3;text-align:left}

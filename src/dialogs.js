@@ -4,7 +4,9 @@ import { art, item, avatar, esc, stylePlayer, sceneIcon, coin, coins, num, face,
 import { coloredName, playerName, manyHumans, logLine } from './screen.js';
 
 import {galleryHTML,hallFor,EXHIBITS} from './gallery.js';
+import {quotePanel} from './voices-in-quiz.js';
 import {schoolHTML,studyHTML,soundClue,phraseClue} from './learning.js';
+import {catalogHTML} from './question-index.js';
 import {TOPIC,THEMES} from './curriculum.js';
 
 import {soundtripHTML,stopIndex} from './soundtrip.js';
@@ -124,7 +126,7 @@ function demand(s,read,prefs) {
       const q=QUIZ[o.q];
       return [o.right?'答对咧！':'来看一哈答案',`<div class="answer-story">
         <div class="visit-name">${sceneIcon(b)}<strong>${b.name}</strong>${o.right?`<b>+ ${coins(o.prize)}</b>`:''}</div>
-        <p class="caption">${q[0]}</p><h3>${q[1]} ${read}</h3><p>${q[4]}</p></div>${phraseClue(o.q,prefs,true)}`+
+        <p class="caption">${q[0]}</p><h3>${q[1]} ${read}</h3><p>${q[4]}</p>${quotePanel(o.q,prefs)}</div>${phraseClue(o.q,prefs,true)}`+
         row(visitExhibit(b),go('ok','接到逛'+icon('next')))];
     }
     case 'quiz': {
@@ -138,7 +140,7 @@ function demand(s,read,prefs) {
       const q=QUIZ[o.q];
       return [o.right?'答对啦，蛮扎实！':'哎呀，差一口气！',
         `<div class="feature">${item(b.item)}<p class="caption">${q[0]}</p><h3>正确答案是「${q[1]}」${read}</h3><p>${q[4]}</p>${phraseClue(o.q,prefs,true)}
-        <strong class="reward">+ ${coins(o.prize)}</strong></div>`+row(go('ok','把钱收好'))];
+        <strong class="reward">+ ${coins(o.prize)}</strong></div>${quotePanel(o.q,prefs)}`+row(go('ok','把钱收好'))];
     }
     case 'event': {
       const e=EVENTS[o.e];
@@ -334,6 +336,7 @@ export function dialogHTML(view,s,prefs,draft,durable,hasBack) {
     case 'soundtrip':result=soundtripHTML();break;
     case 'gallery':result=galleryHTML(value,read);break;
     case 'school':result=schoolHTML(prefs);break;
+    case 'catalog':result=catalogHTML(value);break;
     case 'study':result=studyHTML(value,read,prefs);break;
     case 'choice':result=demand(s,read,prefs);break;
     case 'plot':result=plotDialog(s,value,prefs);break;

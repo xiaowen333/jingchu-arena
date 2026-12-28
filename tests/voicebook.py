@@ -47,7 +47,7 @@ def studio_test(browser,url):
         if os.getenv('JINGCHU_SHOTS'):
             dest=Path(os.environ['JINGCHU_SHOTS']);dest.mkdir(parents=True,exist_ok=True)
             p.wait_for_timeout(280)
-            p.locator('dialog').screenshot(path=dest/('studio-'+tag+'.png'))
+            p.locator('dialog[open]').screenshot(path=dest/('studio-'+tag+'.png'))
     def tones():
         return p.evaluate('cues.filter(c=>!c.loop&&c.duration<3).length')
     def silent_tracks():
@@ -62,7 +62,7 @@ def studio_test(browser,url):
         use('prev');assert p.locator('[data-line]').input_value()==str(count-1)
         use('next');assert p.locator('[data-line]').input_value()=='0'
     tab(3);line(1);assert '一钟双音' in p.locator('.cue-script').inner_text()
-    assert '1092' in p.locator('.record-gaps').inner_text()
+    assert '249' in p.locator('.record-gaps').inner_text()
     p.locator('.record-gaps button').click()
     assert p.locator('.record-card button').count()==5
     assert '待录' in p.locator('.record-card button[aria-pressed=true]').inner_text()

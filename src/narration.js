@@ -102,7 +102,7 @@ function onMap(card,prefs,container,beforePlay){
     else if(container.querySelector('.show-stage'))container.querySelector('.show-stage').before(root);
     else if(container.querySelector('.actions'))container.querySelector('.actions').before(root);
     else container.prepend(root);
-  }else document.querySelector('#board').append(root);
+  }else document.querySelector('#scenery').append(root);
   const q=sel=>root.querySelector(sel);
   const source=q('section'),toggle=q('[data-narrate=toggle]'),subtitle=q('p'),bar=q('i');
   const reader=new Reader(prefs,update);
@@ -144,11 +144,14 @@ function onMap(card,prefs,container,beforePlay){
 }
 export function addNativeCard(view,s,prefs,container,beforePlay){
   if(!hasNarratives)return;
+  // Every standard quiz now selects its own explanation, including silence
+  // for text-only cards. A place anecdote here could displace that reading.
+  if(view.type==='choice'&&!s.offer?.tale&&['story','answer'].includes(s.offer?.kind))return;
   let card;
   if(view.type==='gallery'&&EXHIBITS[view.value].key==='tower')card=recorded.wuchang;
   if(view.type==='plot')card=storyFor(boardFor(s)[view.value]?.name);
   if(view.type==='choice'&&s.offer?.tale)card=recorded[s.offer.tale];
-  else if(view.type==='choice'&&!current(s).bot&&['story','answer','buy','rail'].includes(s.offer?.kind)){
+  else if(view.type==='choice'&&!current(s).bot&&['buy','rail'].includes(s.offer?.kind)){
     const b=boardFor(s)[current(s).pos];
     card=storyFor(b.name,s.players[s.turn].laps||0);
   }

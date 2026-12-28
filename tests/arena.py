@@ -1,4 +1,5 @@
 """Run npm run test:online. Real HTTP, SQLite, two isolated pages and a stdio MCP player."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -224,7 +225,8 @@ def quiz_dubbing(browser,url,online):
     head=p.evaluate(get_events)[0]
     assert head['offset']==0 and head['slot']==-1
     q=head['id']
-    assert len(requested)==int(online) and (not online or requested[0].endswith('/audio/'+q+'.mp3'))
+    rev=hashlib.sha256((ROOT/'assets/quiz'/(q+'.mp3')).read_bytes()).hexdigest()[:12]
+    assert requested==([url+'audio/'+q+'.mp3?v='+rev] if online else []),requested
     order=p.locator('.answer-option strong').all_inner_texts()
     data=json.loads(__import__('subprocess').check_output(['node','--input-type=module','-e',
         'import {QUIZ} from "./src/data.js";console.log(JSON.stringify(QUIZ))'],cwd=ROOT))
@@ -239,6 +241,12 @@ def quiz_dubbing(browser,url,online):
     for e,idx in zip(takes,[0]+[row.index(o) for o in order]):
         assert e['id']==q and [e['offset'],e['length']]==cuts[idx],(e,idx,q)
     p.locator('.answer-option').nth(order.index(row[1])).click()
+    excerpt=p.locator('.speaker-quote')
+    if excerpt.count():
+        p.wait_for_function("dubEvents.some(e=>e.id.startsWith('native-'))")
+        # The explicitly labelled AI button plays the written lesson, even
+        # if a continuous source already answers the question on its own.
+        p.locator('#modal [data-action=listen]').click()
     p.wait_for_function(get_events+".length===5")
     last=p.evaluate(get_events)[-1]
     assert last['id']==q and [last['offset'],last['length']]==cuts[4]

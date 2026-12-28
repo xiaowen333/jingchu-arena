@@ -16,14 +16,20 @@ test('Wuhan cue sheet, missing prompts and all recorded fragments are accounted 
   assert.equal(recordingIds.size,107+12+5*QUIZ.length);
   assert.equal(recordingIds.size,studioGroups.flatMap(([,v])=>v).length);
   for(const [,list] of extras)for(const row of list)assert.ok(row.id&&row.name&&row.text);
-  assert.equal(voiced.length,65);
-  assert.equal(gaps().length,1092);
+  assert.equal(voiced.length,243);
+  assert.equal(gaps().length,249);
   assert.deepEqual(recordedCards(preferences),voiced);
   assert.deepEqual(recordedCards({...preferences,voices:'only'}),[]);
-  assert.equal(Object.keys(cards).length,100);
+  assert.equal(Object.keys(cards).length,261);
+  const empty=[],partial=[];
   let total=0;
   for(let q=0;q<QUIZ.length;q++){
     const source=cards['c'+q];
+    if(!source)empty.push(q+1);
+    else if(!source.every(Boolean)){
+      assert.deepEqual(source.map(Boolean),[true,false,false,false,true]);
+      partial.push(q+1);
+    }
     let end=-1;
     for(let i=0;i<5;i++){
       const piece=take(keyFor(q,i));
@@ -34,7 +40,10 @@ test('Wuhan cue sheet, missing prompts and all recorded fragments are accounted 
     }
     assert.equal(voiced.includes(q),!!source?.every(Boolean));
   }
-  assert.equal(total,408);
+  assert.equal(total,1251);
+  const range=(a,n)=>Array.from({length:n},(_,i)=>a+i);
+  assert.deepEqual(empty,[...range(104,33),...range(251,4),285,286]);
+  assert.deepEqual(partial,range(223,18));
 });
 
 test('all 300 questions, six shuffles and mixed recordings keep the displayed slot order',async()=>{
@@ -66,7 +75,7 @@ test('all 300 questions, six shuffles and mixed recordings keep the displayed sl
   const target=Math.floor(gaps()[0]/5);
   const missing=gaps().filter(n=>Math.floor(n/5)===target);
   await commitClips(new Map(missing.map(n=>[keyFor(target,n%5),sample])));
-  assert.deepEqual(gaps().length,1092-missing.length);
+  assert.deepEqual(gaps().length,249-missing.length);
   assert.ok(recordedCards(preferences).includes(target));
   assert.ok(!recordedCards({...preferences,personal:false}).includes(target));
 });

@@ -16,6 +16,9 @@ def spy():
     assert len(tracks)==107
     for source in ('arena','quiz'):
         tracks.update({tag(f.read_bytes()):f.stem for f in (folder.parent/source).glob('*.mp3')})
+    for source in ('long','voices'):
+        group=folder.parents[1]/'study'/'phonemica'/source
+        tracks.update({tag(f.read_bytes()):'native-'+f.stem for f in group.glob('*.mp3')})
     return r"""
     (()=>{
      const labels=__TRACKS__,decoded=new WeakMap();

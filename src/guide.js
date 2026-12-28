@@ -63,30 +63,53 @@ export const recordingIds=new Set([...validCues,...Object.keys(extraText)]);
 export function canRead(spec,prefs){
   return !!(spec&&speakable(spec,prefs).length);
 }
-function sequence(parts,request,token){
-  let timer,stop,index=0;
+function sequence(parts,request,token,automatic){
+  let timer,stop,index=0,quoteButton;
   const highlight=slot=>{
     document.querySelectorAll('#modal .answer-option').forEach((button,i)=>button.classList.toggle('reading-now',slot===i));
   };
-  const clear=()=>{clearTimeout(timer);highlight(-1);};
+  const clear=()=>{
+    clearTimeout(timer);highlight(-1);
+    quoteButton?.closest('.speaker-quote')?.classList.remove('now-playing');
+  };
   const finish=()=>{clear();finishSpeech(token);};
   const next=()=>{
     if(token!==cycle)return;
     const piece=parts[index++];
     if(!piece||document.hidden||mainPrefs.muted)return finish();
+    const original=piece.source==='original';
+    if(original){
+      quoteButton=document.querySelector('#modal [data-action=quote]');
+      quoteButton?.closest('.speaker-quote')?.classList.add('now-playing');
+    }
+    if(automatic){
+      active.request=document.querySelector(original?'#modal [data-action=quote]':'#modal [data-action=listen]');
+    }
+    // A personal recording may cover just one of the shuffled choices.
+    // Name the speaker on each part, including while playback is active.
+    liveButton(active.request,piece.source);
     const done=()=>{
       if(token!==cycle)return;
-      highlight(-1);
+      clear();
       if(index===parts.length)return finish();
-      timer=setTimeout(next,245);
+      timer=setTimeout(next,original?480:245);
+    };
+    const failed=()=>{
+      if(token!==cycle)return;
+      if(original){
+        if(quoteButton)quoteButton.title='没听到原声，可点一下重听或看下方原文';
+        if(!automatic)caption('原声暂时没放出来，先看一哈原文。',3200,true);
+        return done();
+      }
+      finish();
     };
     highlight(piece.slot);
     stop=piece.source==='human'?playLocal(getClip(piece.key),mainPrefs.volume,done):
-      playBuiltIn(piece.key,mainPrefs.volume,done,finish);
-    if(!stop)finish();
+      playBuiltIn(piece.key,mainPrefs.volume,done,failed);
+    if(!stop)failed();
   };
   active={request,stop:()=>{clear();stop?.();}};
-  duck(true);liveButton(request);
+  duck(true);
   next();
 }
 
@@ -134,7 +157,7 @@ export function cueOnOpen(view,s,prefs){
     const c=value.items[value.index];
     if(!c)return value.items.every(x=>x.order[x.selection]===0)?{id:'cheer'}:null;
     const spec=dialogSpeech(view,s,true);
-    if((prefs.readQuiz||value?.key==='voiced')&&canRead(spec,prefs))return spec;
+    if((prefs.readQuiz||['voiced','locals'].includes(value?.key))&&canRead(spec,prefs))return spec;
     if(prefs.local&&c.selection===null&&PHRASES[c.id])return phraseSpeech(c.id);
     return;
   }
@@ -192,14 +215,15 @@ let mainPrefs,duck=()=>{},playLocal=()=>null,playBuiltIn=()=>null;
 export const dubbed=prefs=>prefs.local&&prefs.dub!==false;
 const hasSpeech=(prefs,id)=>!!(dubbed(prefs)&&DUB_TEXT[id]||prefs.local&&prefs.personal&&getClip(id));
 export let recordingsReady=Promise.resolve();
-function liveButton(activeLabel){
-  document.querySelectorAll('[data-action=listen],[data-action=audition],[data-action=phrase]').forEach(button=>{
+const pauseLabels={original:'停止原声',human:'停止自录',ai:'停止 AI'};
+function liveButton(activeLabel,source){
+  document.querySelectorAll('[data-action=listen],[data-action=audition],[data-action=phrase],[data-action=quote]').forEach(button=>{
     const on=activeLabel&&activeLabel===button;
     button.setAttribute('aria-pressed',String(!!on));
     const span=button.querySelector('span');
     if(!span)return;
     if(!button.dataset.base)button.dataset.base=span.textContent;
-    span.textContent=on?'停止':button.dataset.base;
+    span.textContent=on?(pauseLabels[source]||'停止'):button.dataset.base;
     button.setAttribute('aria-label',span.textContent);
   });
 }
@@ -275,7 +299,7 @@ export function announce(spec,request=null){
   let id=spec.id;
   if(Number.isInteger(spec.question)){
     const parts=speakable(spec,mainPrefs,!automatic);
-    if(parts.length)sequence(parts,request,token);
+    if(parts.length)sequence(parts,request,token,automatic);
     return;
   }
   let text=spec.text||extraText[id]||lines[id]?.[mainPrefs.local?0:1];

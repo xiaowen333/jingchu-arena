@@ -1,5 +1,6 @@
 // The short Foley clips are embedded in the offline edition.
 import {take,lobbyLines} from './quiz-dub.js';
+import {spokenQuotes} from './voices-in-quiz.js';
 import {RATE} from './recordings.js';
 import {DUB_TEXT} from './dialect.js';
 import src from '../assets/textures.mp3';
@@ -158,16 +159,20 @@ export function playRecording(pcm,volume,onDone) {
 // Decode only what is playing. Keep a small cache so that long tours and
 // repeated dice rolls don't leave hundreds of seconds of PCM in memory.
 const spokenBuffers=new Map();
+const revisions=typeof __QUIZ_REVISIONS__==='undefined'?{}:__QUIZ_REVISIONS__;
 function decodeLine(key){
   const parts=take(key);
+  const quote=spokenQuotes[key];
+  if(quote)key='excerpt-'+quote.clip;
   if(parts)key=parts.file;
   let ready=spokenBuffers.get(key);
   if(ready)spokenBuffers.delete(key);
   else{
-    if(parts) {
+    if(quote)ready=decode(quote.audio);
+    else if(parts) {
       const archive=document.getElementById('quiz-audio');
       const data=archive?Promise.resolve().then(()=>unpack(archive.querySelector('[data-cut="'+key+'"]').textContent)):
-        fetch('/audio/'+key+'.mp3').then(res=>{if(!res.ok)throw Error('No recording');return res.arrayBuffer();});
+        fetch('/audio/'+key+'.mp3?v='+revisions[key]).then(res=>{if(!res.ok)throw Error('No recording');return res.arrayBuffer();});
       ready=data.then(raw=>ctx.decodeAudioData(raw));
     }else ready=(Object.hasOwn(lobbyLines,key)?import(`../assets/arena/${key}.mp3`):import(`../assets/wuhan/${key}.mp3`))
       .then(file=>decode(file.default));
@@ -181,7 +186,7 @@ function decodeLine(key){
 // Return a cancellation handle immediately, including during decode or resume.
 // The audio clock, not an estimated reading speed, drives the tour captions.
 export function playDub(key,volume,onDone,onError,onStart,offset=0) {
-  const piece=take(key);
+  const original=spokenQuotes[key],piece=original||take(key);
   if(!piece&&!Object.hasOwn(lobbyLines,key)&&!Object.hasOwn(DUB_TEXT,key)||document.hidden)return null;
   unlock(true);
   if(!ctx||ctx.state==='closed')return null;
@@ -226,6 +231,12 @@ export function playDub(key,volume,onDone,onError,onStart,offset=0) {
     if(from>0){
       gain.gain.setValueAtTime(0,at);
       gain.gain.linearRampToValueAtTime(volume,at+.009);
+    }
+    if(original){
+      // Preserve the original cadence. Soften only the edges of a partial excerpt.
+      if(from===0)gain.gain.setValueAtTime(volume,at);
+      gain.gain.setValueAtTime(volume,at+piece.length-.025);
+      gain.gain.linearRampToValueAtTime(0,at+piece.length);
     }
     if(piece)source.start(at,from,piece.length);
     else source.start(at,from);
