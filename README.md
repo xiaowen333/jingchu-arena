@@ -4,6 +4,14 @@
 
 [设计手记](docs/设计手记.md) 记录了 34 个选择、各自的备选方案和取舍。从黄鹤楼为什么先听米铺的故事，到联机时 AI 怎么回答同一道听力题，都能查到对应的实现。
 
+## 代码和录音的许可
+
+游戏源码采用 [Apache License 2.0](LICENSE)。第三方录音、字体和依赖按各自的许可使用。
+
+- `npm run build:study` 包含武汉街坊的口述，限非商业学习。来自乡音苑的[录音、标注和配套练习](study/phonemica/README.md)采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。分享时须保留署名和原作链接，注明改动，改编内容按相同许可分享。
+- `npm run build` 构建普通版，不内嵌乡音苑录音。要启动普通版，在下方命令中把 `npm run build:study` 换成 `npm run build`。
+- 字体与依赖的许可见 [Ma Shan Zheng](assets/OFL.txt)、[Three.js](assets/THREE-LICENSE.txt) 和 [QR Code Generator](assets/QR-LICENSE.txt)。
+
 ## 先开一桌
 
 源码需要 Node.js 22.13 及以上版本，推荐 24 LTS。
