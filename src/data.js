@@ -117,12 +117,12 @@ export const CHARACTERS = [
   { name:'神农猴', title:'神农架金丝猴', skill:'巧匠营建', skillDesc:'主动升级地盘享 85 折优惠', color:'#c47818', shade:'#fff3d6', item:5 }
 ];
 export const EMOTES = [
-  '搞快点撒',
-  '蛮扎实咧！',
-  '我信了你的邪',
-  '过早了冇？',
-  '莫慌，稳倒来',
-  '这把赢麻咧'
+  { label:'搞快点', text:'搞快点，船要开了！', cue:'phrase230' },
+  { label:'蛮扎实', text:'嚯，蛮有两下子咧！', cue:'good2' },
+  { label:'信了邪', text:'哎哟，我信了你的邪！', cue:'phrase32' },
+  { label:'请过早', text:'明天我请你过早。', cue:'phrase0' },
+  { label:'莫慌', text:'莫慌，还早得很。', cue:'phrase216' },
+  { label:'冇得问题', text:'你放心，冇得问题。', cue:'phrase235' }
 ];
 export const ITEMS = [
   { name:'如意骰', item:8, hint:'先看一哈前头是哪几站，甩骰子之前，1 到 6 步随你挑。' },

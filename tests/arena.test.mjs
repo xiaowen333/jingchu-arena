@@ -378,6 +378,17 @@ test('online lobby bots, skills mode, auto-close on human leave, and non-revisio
   const rolled=await req({op:'play',code:host.code,ticket:host.ticket,revision:started.revision,move:'roll'});
   assert.equal(rolled.revision,started.revision+1);
 
+  // Every in-game emote maps to a valid Wuhan dialect voice cue and MP3 recording
+  const {EMOTES}=await import('../src/data.js');
+  const {DUB_TEXT}=await import('../src/dialect.js');
+  const {existsSync}=await import('node:fs');
+  assert.equal(EMOTES.length,6);
+  for(const item of EMOTES){
+    assert.ok(item.label&&item.text&&item.cue);
+    assert.ok(DUB_TEXT[item.cue],`Missing DUB_TEXT for ${item.cue}`);
+    assert.ok(existsSync(`assets/wuhan/${item.cue}.mp3`),`Missing MP3 for ${item.cue}`);
+  }
+
   // When the last human leaves a room with only bots left (even with stale revision), room closes immediately
   const left=await req({op:'leave',code:host.code,ticket:host.ticket,revision:started.revision});
   assert.equal(left.left,true);

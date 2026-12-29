@@ -1909,29 +1909,50 @@ button.read-aloud.add-voice{color:#8d5120;background:#fff4d9}
 .more-reading[open] p{font-size:.92em;font-weight:500;margin:.33em 0;color:#4d4938;line-height:1.64}
 .more-reading[open] p:first-of-type{color:#243c32;font-weight:700}
 
-/* Character passive skills & online Wuhan-dialect emotes */
+/* Character passive skills, spoken Wuhan emotes & interaction polish */
+button{touch-action:manipulation}
+button:focus-visible{outline:2px solid #227264;outline-offset:2px}
+.btn,.answer-option,.route-choice,.card,.emote-bar button,.emote-bubble{transition:transform .12s ease,filter .14s ease,background-color .14s ease,border-color .14s ease,box-shadow .14s ease}
+.btn:active,.answer-option:active,.route-choice:active,.card:active,.emote-bar button:active,.emote-bubble:active{transform:scale(.97)}
 .skill-banner{display:flex;align-items:center;gap:.65em;margin:.68em 0;padding:.58em .82em;border-radius:.78em;
   background:var(--ps);border:1px solid var(--pc);border-left:4px solid var(--pc);font-size:.88em;line-height:1.45;text-align:left}
 .skill-banner b{color:var(--pc);white-space:nowrap;font-weight:750}
 .skill-banner span{color:#4b3d28}
 .characters .char-skill{display:block;font-size:.73em;line-height:1.32;color:#6c5534;font-weight:500;margin-top:.12em}
 .characters .char-skill b{color:var(--pc);font-weight:700}
-.emote-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.28em;margin-bottom:.42em}
-.emote-bar button{font-size:clamp(10px,1.02cqw,12.5px);font-weight:680;line-height:1.25;padding:.34em .25em;border-radius:.55em;
-  background:#fff6dc;color:#185249;border:1px solid #d5ba85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.emote-bar button:hover{background:#155850;color:#fff7dc;border-color:#155850}
+.emote-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.28em;margin-bottom:.42em;transition:opacity .18s ease}
+.emote-bar.cooling{opacity:.58}
+.emote-bar.cooling button{pointer-events:none}
+.emote-bar button{display:inline-flex;align-items:center;justify-content:center;gap:.24em;font-size:clamp(10px,1.02cqw,12.5px);font-weight:700;line-height:1.25;padding:.36em .28em;border-radius:.58em;
+  background:#fff7df;color:#175148;border:1px solid #d5ba85;box-shadow:0 1px 0 #d5ba8566;white-space:nowrap;overflow:hidden}
+.emote-bar button span{overflow:hidden;text-overflow:ellipsis}
+.emote-bar button .icon{width:1em;height:1em;flex:none;opacity:.78}
+.emote-bar button:hover{background:#155850;color:#fff8e0;border-color:#155850}
+.emote-bar button:hover .icon{opacity:1}
 .board-frame{position:relative}
 .emote-layer{position:absolute;z-index:16;top:4.8%;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;
-  align-items:center;gap:.45em;pointer-events:none;max-width:86%}
-.emote-bubble{display:flex;align-items:center;gap:.5em;padding:.42em .82em .42em .48em;border-radius:2em;
-  background:#fffaf0f2;border:2px solid var(--pc);box-shadow:0 6px 18px #112a2433;animation:emote-pop .24s ease-out;
-  transition:opacity .45s,transform .45s}
-.emote-bubble.fade{opacity:0;transform:translateY(-8px)}
-.emote-bubble .avatar{width:2.1em;height:2.1em;flex:none}
+  align-items:center;gap:.45em;pointer-events:none;max-width:88%}
+.emote-bubble{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:.55em;padding:.44em .86em .44em .48em;border-radius:2em;
+  background:#fffbf2f5;border:2px solid var(--pc);box-shadow:0 8px 22px #112a2438;text-align:left;
+  animation:emote-pop .24s cubic-bezier(.2,.9,.3,1);transition:opacity .45s,transform .45s,box-shadow .16s}
+.emote-bubble:hover{box-shadow:0 10px 26px #112a244d;transform:translateY(-1px)}
+.emote-bubble.fade{opacity:0;transform:translateY(-8px);pointer-events:none}
+.emote-bubble .avatar{width:2.15em;height:2.15em;flex:none}
 .emote-bubble small{display:block;font-size:.72em;color:#745938;line-height:1.15;font-weight:650}
 .emote-bubble b{display:block;font-size:.94em;color:var(--pc);line-height:1.25;white-space:nowrap}
+.emote-wave{display:inline-flex;align-items:center;gap:2px;height:1em;margin-left:.15em;opacity:.45}
+.emote-wave i{width:2.5px;height:100%;border-radius:2px;background:var(--pc);transform:scaleY(.35)}
+.emote-bubble.speaking .emote-wave{opacity:.95}
+.emote-bubble.speaking .emote-wave i{animation:visual-beat .42s ease-in-out infinite alternate}
+.emote-bubble.speaking .emote-wave i:nth-child(2){animation-delay:.14s}
+.emote-bubble.speaking .emote-wave i:nth-child(3){animation-delay:.28s}
+.wait-dots{display:inline-flex;gap:3px;margin-left:.32em;vertical-align:middle}
+.wait-dots i{width:.28em;height:.28em;border-radius:50%;background:currentColor;opacity:.35;animation:wait-dot 1.2s ease-in-out infinite}
+.wait-dots i:nth-child(2){animation-delay:.2s}
+.wait-dots i:nth-child(3){animation-delay:.4s}
+@keyframes wait-dot{0%,80%,100%{opacity:.25;transform:scale(.85)}40%{opacity:.95;transform:scale(1.15)}}
 @keyframes emote-pop{from{opacity:0;transform:translateY(8px) scale(.92)}to{opacity:1;transform:none}}
 @media(max-width:600px){
-  .emote-bar button{font-size:2.7cqw;padding:.38em .22em}
+  .emote-bar button{font-size:2.65cqw;padding:.38em .22em}
   .emote-bubble{font-size:13px}
 }

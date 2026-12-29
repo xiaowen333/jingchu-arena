@@ -1,7 +1,7 @@
 import {connectArena} from './arena.js';
-import { CHARACTERS, ALBUM, SCENES, boardFor, sceneIndex } from './data.js';
+import { CHARACTERS, ALBUM, SCENES, EMOTES, boardFor, sceneIndex } from './data.js';
 import { createGame, restoreGame, act, computer, current, movement, INITIAL, PURSES, validSave, festivalPattern, hasPlayer, BOT_TEMPO } from './game.js';
-import { render as paint, showEmote } from './screen.js';
+import { render as paint, showEmote, coolEmotes } from './screen.js';
 import {hasNarratives,recorded,useStories,onlyPeople,stamp} from './stories.js';
 import {endNarration,silenceNarration,speakView,addNativeCard,welcome} from './narration.js';
 import { dialogHTML } from './dialogs.js';
@@ -10,7 +10,7 @@ import { mountSoundtrip } from './soundtrip.js';
 import {related} from './listen-related.js';
 import { play, playNote, playRecording, playDub, playObject, silenceEffects, audioEnabled, unlock, ambientScene, duckEffects, clearClue, playClue } from './sound.js';
 import { EXHIBITS } from './exhibits.js';
-import { initGuide,recordingsReady,canRead,stopTalking,announce,cueOnOpen,dialogSpeech,rollWords,feedback,reportingRoll,phraseSpeech,listenSpec } from './guide.js';
+import { initGuide,recordingsReady,canRead,stopTalking,announce,speakEmote,cueOnOpen,dialogSpeech,rollWords,feedback,reportingRoll,phraseSpeech,listenSpec } from './guide.js';
 import { recordAnswer, beginStudy, studyAnswer, pickQuestion } from './learning.js';
 import {catalogFor,advanceCatalog,mountCatalog,quizAddress} from './question-index.js';
 
@@ -132,6 +132,7 @@ function liveStatus(room){
   function update(){
     const count=Math.ceil((localDeadline-Date.now())/1000);
     const timed=room.status==='playing'&&['choose','ready'].includes(room.game.phase)&&count>0;
+    statusEl.classList.toggle('urgent',timed&&room.game.turn===room.you&&!room.seats[room.you].auto&&count<=15);
     statusEl.textContent=document.body.classList.contains('arena-offline')?'正在重连…':
       room.code+' · '+base+(timed?' '+count+'s':'');
     if(room.status!=='done')clockId=setTimeout(update,950);
@@ -202,8 +203,14 @@ function arenaUpdate(next,packet,previous,op,first){
   if(s.phase==='end'&&prior==='buy'&&s.network.mine&&s.land[current(s).pos]?.owner===s.turn)announce({id:'deal'});
 }
 function arenaSpeak(id){announce({id:'net'+id});}
+let lastEmoteAt=0;
 const arena=connectArena({notify,unlock,status:liveStatus,speak:arenaSpeak,
-  emote(e){showEmote(e);if(!document.hidden)play('tap');},
+  emote(e){
+    const mine=e.seat===arena.current?.you;
+    const spoke=speakEmote(EMOTES[e.index]?.cue,mine);
+    showEmote(e,spoke);
+    if(!spoke&&!document.hidden)play('tap');
+  },
   pause(){pause3D();clearTimeout(timer);stopTalking();silenceEffects();},
   resume(){if(!dialog.open){resume3D();schedule();}},
   enter(){
@@ -714,7 +721,21 @@ function command(action,v,button) {
     case 'purse':if(draft&&PURSES.includes(v)){draft.initial=v;showView(action);}break;
     case 'size':draft.size=v;showView(action);break;
     case 'skills':if(draft){draft.skills=Boolean(v);showView(action);}break;
-    case 'emote':if(arena.active&&Number.isInteger(v))arena.emote(v);break;
+    case 'emote':
+      if(arena.active&&Number.isInteger(v)&&EMOTES[v]){
+        const now=Date.now();
+        if(now-lastEmoteAt<2050)break;
+        lastEmoteAt=now;
+        coolEmotes(2050);
+        arena.emote(v);
+      }
+      break;
+    case 'replay-emote':
+      if(Number.isInteger(v)&&EMOTES[v]){
+        if(prefs.muted)notify('当前已开启全局静音，点右上角喇叭即可恢复。');
+        else speakEmote(EMOTES[v].cue,true);
+      }
+      break;
     case 'poster':
       import('./poster.js').then(({exportPoster})=>{
         exportPoster(s);
@@ -779,7 +800,7 @@ document.addEventListener('click',e=>{
   if(el.disabled||!el.isConnected) return;
   const {action,value}=el.dataset;
   unlock();
-  if(!['roll','fast','target','choose','sound','double','note','demo','answer-study','muted','listen','quote','hear-word','hear-related','audition','phrase','clue','text-clue','spot-sound','oral'].includes(action)) play('tap');
+  if(!['roll','fast','target','choose','sound','double','note','demo','answer-study','muted','listen','quote','hear-word','hear-related','audition','phrase','clue','text-clue','spot-sound','oral','emote','replay-emote'].includes(action)) play('tap');
   if(['choose','answer-study','next-study','listen','quote','hear-word','hear-related','phrase','gallery','audition'].includes(action)){
     stopClueButton();
     if(!instrument())silenceEffects();
@@ -792,8 +813,28 @@ document.addEventListener('toggle',event=>{
   if(node.matches?.('.more-reading:not([open])')&&node.querySelector('[data-action=hear-related][aria-pressed=true]'))stopTalking();
 },true);
 document.addEventListener('keydown',e=>{
-  if(['fly','river'].includes(document.getElementById('board').dataset.view)||e.code!=='Space'||e.altKey||e.ctrlKey||e.metaKey||dialog.open||arena.modal||e.repeat) return;
-  if(e.target.closest('button:not([data-action="roll"]):not([data-action="advance"]),input')) return;
+  if(e.altKey||e.ctrlKey||e.metaKey||arena.modal||e.repeat) return;
+  const typing=e.target.closest('input,textarea,select,[contenteditable]');
+  if(dialog.open){
+    if(typing) return;
+    if(['1','2','3'].includes(e.key)){
+      const opts=dialog.querySelectorAll('.answer-option:not([disabled])');
+      const pick=opts[Number(e.key)-1];
+      if(pick){e.preventDefault();unlock();pick.click();}
+      return;
+    }
+    if(e.key==='Enter'&&!e.target.closest('button,a,summary')){
+      const primary=dialog.querySelector('button[data-action="choose"][data-value="ok"]:not([disabled]),button[data-action="next-study"]:not([disabled])');
+      if(primary){e.preventDefault();unlock();primary.click();}
+    }
+    return;
+  }
+  if(['fly','river'].includes(document.getElementById('board').dataset.view)||typing) return;
+  if(arena.active&&/^[1-6]$/.test(e.key)){
+    e.preventDefault();unlock();command('emote',Number(e.key)-1);return;
+  }
+  if(e.code!=='Space') return;
+  if(e.target.closest('button:not([data-action="roll"]):not([data-action="advance"])')) return;
   if((s.phase==='ready'||s.phase==='dice')&&!current(s).bot) {
     e.preventDefault();
     unlock();

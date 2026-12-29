@@ -246,6 +246,7 @@ export function stopTalking() {
   cycle++;
   clearTimeout(captionTimer);
   document.getElementById('spoken')?.remove();
+  emoteStop?.();emoteStop=null;
   const saved=active;
   active=null;
   saved?.stop?.();
@@ -348,6 +349,30 @@ export function announce(spec,request=null){
     }
   }
   showTextFallback({...spec,id,text},request);
+}
+let emoteStop=null;
+export function speakEmote(cue,explicit=false){
+  if(!cue||!mainPrefs||document.hidden||mainPrefs.muted)return false;
+  if(!explicit){
+    if(!mainPrefs.guide||active?.original)return false;
+    if(document.querySelector('#modal[open].type-choice,#modal[open].type-study,#modal[open].type-oral,#modal[open].type-soundtrip'))return false;
+    if(navigator.userActivation?.hasBeenActive===false)return false;
+  }else stopTalking();
+  emoteStop?.();emoteStop=null;
+  const finish=()=>{emoteStop=null;};
+  if(mainPrefs.personal&&mainPrefs.local){
+    const pcm=getClip(cue);
+    if(pcm){
+      const stop=playLocal(pcm,mainPrefs.volume,finish);
+      if(stop){emoteStop=stop;return true;}
+    }
+  }
+  if(!explicit&&onlyPeople(mainPrefs))return false;
+  if((dubbed(mainPrefs)||explicit)&&DUB_TEXT[cue]){
+    const stop=playBuiltIn(cue,mainPrefs.volume,finish,finish);
+    if(stop){emoteStop=stop;return true;}
+  }
+  return false;
 }
 export function initGuide(prefs,duckSound,playRecording,playDub){
   mainPrefs=prefs;duck=duckSound;playLocal=playRecording;playBuiltIn=playDub;

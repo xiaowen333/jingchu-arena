@@ -63,6 +63,10 @@ function cover(inside){
     <section class="arena-pane"><button data-lobby="close" class="arena-x" aria-label="收起">${icon('close')}</button>
     ${inside}<div class="arena-msg" aria-live="polite"></div></section>`;
 }
+const heroTip=i=>{
+  const p=CHARACTERS[i]||CHARACTERS[0];
+  return `<div class="arena-hero-tip" style="${stylePlayer(i)}"><b>${p.name} · ${p.title}</b><span><em>${p.skill}</em> ${p.skillDesc}</span></div>`;
+};
 function welcome(d){
   if(!canNetwork())return cover(`<h2 id="arena-title">联机对战</h2><p class="arena-note">你打开的是离线单机版。联机要从同一个游戏网址进，喊房主发个邀请链接来。</p>
     <p class="arena-note">自己开桌的话，在源码目录运行 <code>npm run build:study</code> 和 <code>npm start</code>，再用浏览器打开服务地址。</p>
@@ -77,6 +81,7 @@ function welcome(d){
     <form id="enter-room">
       <label class="a-field">你叫么名字<input name="name" autocomplete="nickname" maxlength="6" value="${esc(d.name)}" placeholder="取个名，最多六个字"></label>
       <div class="arena-pick">${CHARACTERS.map((p,i)=>`<button type="button" data-lobby="hero" data-n="${i}" title="${p.name}${p.title?' · '+p.title:''}${p.skill?' · '+p.skill+'：'+p.skillDesc:''}" aria-pressed="${d.character===i}" style="${stylePlayer(i)}">${avatar(i)}<span>${p.name}</span>${p.title?`<small>${p.title}</small>`:''}</button>`).join('')}</div>
+      ${heroTip(d.character)}
       ${join?`<label class="a-field">七位桌号<input name="code" class="a-code" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="填伙计发的桌号" value="${esc(d.code)}" required></label>
         ${canReclaim?`<div class="arena-reclaim"><p class="arena-note">检测到你在这台设备进过 <strong>${esc(d.code)}</strong>，刚才关掉页面可以一键接回座位。</p>
           <button type="button" class="a-soft" data-lobby="reclaim">接回刚才的座位</button></div>`:''}
@@ -299,7 +304,7 @@ export function connectArena(ui){
     }
     d.confirm=false;draw();
   }
-  async function copy(text){
+  async function copy(text,btn){
     const pane=root.querySelector('.arena-pane');
     pane?.querySelector('.copy-fallback')?.remove();
     try{
@@ -312,6 +317,13 @@ export function connectArena(ui){
       try{if(!document.execCommand('copy'))throw new Error();}
       catch{message('选中下方文字，长按或按复制。');return;}
       field.remove();
+    }
+    if(btn){
+      const orig=btn.dataset.orig||btn.textContent;
+      btn.dataset.orig=orig;
+      btn.textContent='✓ 已复制';
+      btn.classList.add('copied');
+      setTimeout(()=>{if(btn.isConnected){btn.textContent=orig;btn.classList.remove('copied');}},1600);
     }
     message('复制好了，发给伙计就行。');
   }
@@ -340,6 +352,7 @@ export function connectArena(ui){
       case 'createTab':case 'joinTab':d.tab=action==='joinTab'?'join':'create';draw();return;
       case 'hero':d.character=Number(button.dataset.n);
         root.querySelectorAll('[data-lobby=hero]').forEach(b=>b.setAttribute('aria-pressed',b===button));
+        root.querySelector('.arena-hero-tip')?.outerHTML&&(root.querySelector('.arena-hero-tip').outerHTML=heroTip(d.character));
         return;
       case 'reclaim':{
         const saved=backupKey(d.code);
@@ -348,8 +361,8 @@ export function connectArena(ui){
       }
       case 'confirm':case 'cancel':d.confirm=action==='confirm';draw();return;
       case 'scan':d.qr=true;draw();return;
-      case 'copy':copy(link(room,d.nic));return;
-      case 'ai':copy(root.querySelector('#arena-prompt').value);return;
+      case 'copy':copy(link(room,d.nic),button);return;
+      case 'ai':copy(root.querySelector('#arena-prompt').value,button);return;
       default:request(action);
     }
   });

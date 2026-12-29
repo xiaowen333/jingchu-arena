@@ -152,3 +152,14 @@ body:has(#arena[open]){overflow:hidden}
 .arena-bots{display:flex;flex-wrap:wrap;gap:.55em;margin-top:.75em}
 .arena-bots button{flex:1;min-width:8.5em;display:inline-flex;align-items:center;justify-content:center;gap:.38em;padding:.56em .8em;font-size:.88em}
 .arena-bots .icon{width:1.1em;height:1.1em}
+.arena-dialog[open]{animation:unfold .21s ease-out}
+.arena-hero-tip{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.25em .75em;margin:-.3em 0 .9em;
+  padding:.52em .78em;border-radius:.72em;background:var(--ps);border:1px solid #dec692;border-left:3.5px solid var(--pc);font-size:.83em;line-height:1.45;text-align:left}
+.arena-hero-tip b{color:var(--pc);font-weight:750;white-space:nowrap}
+.arena-hero-tip span{color:#5a462b}
+.arena-hero-tip em{font-style:normal;font-weight:750;color:#155850;margin-right:.25em}
+#room-status.urgent{color:#fff9e4;background:#c53920;padding:.08em .56em;border-radius:2em;animation:urgent-pulse 1.1s ease-in-out infinite}
+@keyframes urgent-pulse{50%{filter:brightness(1.14);transform:scale(1.03)}}
+.arena-invite button.copied,.arena-mcp button.copied{background:#1b7051!important;color:#fffbe8!important;border-color:#1b7051!important}
+.a-btn,.a-soft,.a-quiet,.arena-pick button,.arena-invite button,.arena-tabs button{transition:transform .12s ease,filter .14s ease,background-color .14s ease,border-color .14s ease}
+.a-btn:active,.a-soft:active,.a-quiet:active,.arena-pick button:active,.arena-invite button:active{transform:scale(.97)}

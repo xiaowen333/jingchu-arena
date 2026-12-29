@@ -74,7 +74,9 @@ function roster(s) {
       const seat=s.network?.seats[i];
       const tag=seat?(seat.bot?'电脑':seat.auto?'托管':i===s.network.you?'你':seat.agent?'MCP':'真人'):p.bot?'电脑':multi?'玩家'+(i+1):'你';
       const lots=owns(s,i).length;
-      return `<button class="player ${active?'selected':''} ${p.out?'eliminated':''}" data-action="player" data-value="${i}" style="${stylePlayer(p.character)}" aria-label="${esc(p.name)}，${tag}，持有 ${p.cash} 金币，${lots} 处地盘，查看资产">
+      const hero=companion(s,i);
+      const skillTip=s.skills&&hero.skill?`${hero.skill}：${hero.skillDesc}`:'';
+      return `<button class="player ${active?'selected':''} ${p.out?'eliminated':''}" data-action="player" data-value="${i}" style="${stylePlayer(p.character)}" ${skillTip?`title="${esc(skillTip)}"`:''} aria-label="${esc(p.name)}，${tag}，持有 ${p.cash} 金币，${lots} 处地盘，查看资产">
         ${avatar(p.character)}
         <span class="p-details"><span class="p-name"><strong>${esc(p.name)}</strong><span class="role ${p.bot||seat?.bot?'':'self'}">${tag}</span></span>
           <span class="stats">${coins(p.cash)}<span class="plots">${icon('home')}${lots}</span></span></span>
@@ -96,16 +98,24 @@ export function logLine(s,v,history=false) {
   return `<li>${history?`<span class="history-round">第 ${v.round} 轮</span>`:''}<span class="log-dot" style="--pc:${v.pid>=0?companion(s,v.pid).color:'#c38832'}"></span><span>${v.pid>=0?coloredName(s,v.pid)+' ':''}${esc(v.text)}</span></li>`;
 }
 function journal(s) {
-  const emotes=s.network?`<div class="emote-bar" role="group" aria-label="快捷武汉话喊话">${EMOTES.map((text,i)=>
-    `<button type="button" data-action="emote" data-value="${i}">${text}</button>`).join('')}</div>`:'';
+  const emotes=s.network?`<div class="emote-bar" role="group" aria-label="快捷武汉话语音喊话">${EMOTES.map((e,i)=>
+    `<button type="button" data-action="emote" data-value="${i}" title="${esc(e.text)}（快捷键 ${i+1}）">${icon('volume')}<span>${e.label}</span></button>`).join('')}</div>`:'';
   return `<div class="panel-title"><h2>${icon('scroll')}对局动态</h2>
     <button data-action="log" class="minor" aria-label="全部对局动态">${icon('expand')}</button></div>
     ${emotes}
     <ul class="loglist">${s.logs.slice(0,12).map(v=>logLine(s,v)).join('')}</ul>`;
 }
-export function showEmote(e) {
-  const phrase=EMOTES[e?.index];
-  if(!phrase)return;
+let emoteCoolTimer=0;
+export function coolEmotes(ms=2100){
+  clearTimeout(emoteCoolTimer);
+  const bar=document.querySelector('.emote-bar');
+  if(!bar)return;
+  bar.classList.add('cooling');
+  emoteCoolTimer=setTimeout(()=>document.querySelector('.emote-bar')?.classList.remove('cooling'),ms);
+}
+export function showEmote(e,spoken=false) {
+  const item=EMOTES[e?.index];
+  if(!item)return;
   const host=document.querySelector('.board-frame');
   if(!host)return;
   let layer=host.querySelector('.emote-layer');
@@ -116,13 +126,17 @@ export function showEmote(e) {
     host.append(layer);
   }
   while(layer.children.length>=3)layer.firstElementChild.remove();
-  const bubble=document.createElement('div');
-  bubble.className='emote-bubble';
+  const bubble=document.createElement('button');
+  bubble.type='button';
+  bubble.className='emote-bubble'+(spoken?' speaking':'');
+  bubble.dataset.action='replay-emote';
+  bubble.dataset.value=String(e.index);
+  bubble.title='点一下重听这句武汉话';
   bubble.style.cssText=stylePlayer(e.character??0);
-  bubble.innerHTML=`${avatar(e.character??0)}<div><small>${esc(e.name||'')}</small><b>${esc(phrase)}</b></div>`;
+  bubble.innerHTML=`${avatar(e.character??0)}<div><small>${esc(e.name||'')}</small><b>${esc(item.text)}</b></div><span class="emote-wave" aria-hidden="true"><i></i><i></i><i></i></span>`;
   layer.append(bubble);
-  setTimeout(()=>bubble.classList.add('fade'),2700);
-  setTimeout(()=>bubble.remove(),3200);
+  setTimeout(()=>bubble.classList.add('fade'),3400);
+  setTimeout(()=>bubble.remove(),3900);
 }
 function actionZone(s,trip,prefs) {
   const route=boardFor(s);
@@ -133,7 +147,7 @@ function actionZone(s,trip,prefs) {
     const actor=s.network.seats[s.turn];
     const task={festival:'在打节拍',visit:'在答题',quiz:'在答题',buy:'在看地价',rail:'在选路线',gift:'在挑锦囊'}[s.offer?.kind];
     const phrase=actor.auto?'电脑在托管':s.phase==='ready'?'在想么样走':task||'在出招咧';
-    return `<div class="turn-feedback net-wait">${avatar(p.character)}<div><strong>${name} · ${phrase}</strong>
+    return `<div class="turn-feedback net-wait">${avatar(p.character)}<div><strong>${name} · ${phrase}<span class="wait-dots" aria-hidden="true"><i></i><i></i><i></i></span></strong>
       <span>${s.network.seats[s.network.you].auto?'点牌桌可接手':'等一哈，轮到你会提醒'}</span></div></div>`;
   }
   if(s.phase==='ready' && !p.bot) {
