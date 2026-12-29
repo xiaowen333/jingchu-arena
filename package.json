@@ -36,6 +36,7 @@
     "esbuild": "0.28.2"
   },
   "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
     "qrcode-generator": "2.0.4",
     "three": "0.180.0"
   },

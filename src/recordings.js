@@ -129,7 +129,9 @@ export async function importPack(file,allowed){
     if(!allowed.has(id)||pack.has(id)||typeof str!=='string'||str.length>LIMIT*8/3)throw error;
     let pcm;
     try{
-      const bytes=Uint8Array.from(atob(str),v=>v.charCodeAt(0));
+      const bin=atob(str);
+      const bytes=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
       pcm=new Int16Array(bytes.buffer);
     }catch{throw error;}
     if(!useful(pcm))throw error;

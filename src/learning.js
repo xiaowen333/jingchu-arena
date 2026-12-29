@@ -5,7 +5,7 @@ import {recordedCards} from './quiz-dub.js';
 import {QUIZ, BOARD} from './data.js';
 import {THEMES,TOPIC,LESSONS,HEARING,topicCards,AT_STOP} from './curriculum.js';
 import {icon,sceneIcon} from './art.js';
-import {EXHIBITS} from './gallery.js';
+import {EXHIBITS} from './exhibits.js';
 import {hasStories} from './oral.js';
 import {DUB_TEXT,PHRASES} from './dialect.js';
 

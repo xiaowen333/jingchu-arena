@@ -1,11 +1,11 @@
 import {moreReading} from './listen-related.js';
 import {listenChoices} from './listen-choices.js';
 import { BOARD, CLASSIC, ALBUM, SCENES, boardFor, CHARACTERS, ITEMS, LINES, QUIZ, EVENTS } from './data.js';
-import { current, lineCount, cost, assets, bonus, canUpgrade, owns, rent, ranking, nextSpot, companion, PURSES, INITIAL, LAP, TICKET, LENGTHS, CAP, eventEffect, movement } from './game.js';
+import { current, lineCount, cost, assets, bonus, canUpgrade, owns, rent, ranking, nextSpot, companion, PURSES, INITIAL, LAP, TICKET, LENGTHS, CAP, eventEffect, movement, ticketCost, visitPrize, quizPrize, festivalPrize } from './game.js';
 import { art, item, avatar, esc, stylePlayer, sceneIcon, coin, coins, num, face, icon, cloud } from './art.js';
 import { coloredName, playerName, manyHumans, logLine } from './screen.js';
 
-import {galleryHTML,hallFor,EXHIBITS} from './gallery.js';
+import {galleryHTML,hallFor,EXHIBITS} from './exhibits.js';
 import {quotePanel} from './voices-in-quiz.js';
 import {schoolHTML,studyHTML,soundClue,phraseClue} from './learning.js';
 import {catalogHTML} from './question-index.js';
@@ -15,8 +15,8 @@ import {soundtripHTML,stopIndex} from './soundtrip.js';
 import {PLACE_SOUNDS} from './place-sounds.js';
 import {hasNarratives,onlyPeople,recorded} from './stories.js';
 import {oralHTML,hasStories} from './oral.js';
-import {voicebookHTML} from './voicebook.js';
 import {listenButton,soundPanel} from './guide.js';
+const voicebookHTML=()=>['家乡话配音台','<section class="studio" aria-label="本机录音"></section>'];
 
 const btn=(action,value,label,cl='primary',disable=false,extra='')=>
   `<button class="btn ${cl}" data-action="${action}" data-value="${value}" ${disable?'disabled':''} ${extra}>${label}</button>`;
@@ -85,7 +85,7 @@ function hearingVisit(s,b,o,prefs){
   }
   const {q,options,answer}=card.quiz;
   const list=[answer,...[0,1,2].filter(n=>n!==answer)];
-  const reward=visit?`答对奖 ${coins(80)}`:`答对 ${coins(300)}，答错 ${coins(60)}`;
+  const reward=visit?`答对奖 ${coins(visitPrize(s,true))}`:`答对 ${coins(quizPrize(s,true))}，答错 ${coins(quizPrize(s,false))}`;
   const transcript=card.captions.map(a=>esc(a[1])).join('');
   return ['听武汉人讲',`<div class="real-turn">${who(s)}
     <div class="hearing-spot">${badge}<small>${reward}</small></div>
@@ -99,7 +99,7 @@ function demand(s,read,prefs) {
   const p=current(s),o=s.offer,id=p.pos,b=boardFor(s)[id];
   if(o.tale)return hearingVisit(s,b,o,prefs);
   switch(o.kind) {
-    case 'festival': return ['荆楚节庆',who(s)+concert(b,o,false)];
+    case 'festival': return ['荆楚节庆',who(s)+concert(b,o,false,s)];
     case 'buy': {
       const along=lineCount(s,id,s.turn), extra=[0,25,50,100][along];
       const projected=Math.round(b.price*.35*(1+extra/100));
@@ -119,7 +119,7 @@ function demand(s,read,prefs) {
     case 'visit': {
       const q=QUIZ[o.q];
       return ['到站问一哈',who(s)+`<div class="visit-name">${sceneIcon(b)}
-        <div><strong>${b.name}</strong><small>${THEMES[TOPIC[o.q]][0]} · 答对奖 ${coins(80)}</small></div>${visitExhibit(b,true)}</div>
+        <div><strong>${b.name}</strong><small>${THEMES[TOPIC[o.q]][0]} · 答对奖 ${coins(visitPrize(s,true))}</small></div>${visitExhibit(b,true)}</div>
         <div class="spoken-question"><p class="question">${q[0]}</p>${read}</div>${soundClue(o.q,prefs)}<div class="choices">${o.order.map((index,i)=>
           go(i,`<i>${'甲乙丙'[i]}</i><strong>${q[index+1]}</strong>${icon('next')}`,'answer-option')).join('')}</div>
         <div class="pass-visit">${s.network?'<span>答对有奖咧</span>':'<button data-action="settings">调一哈出题次数</button>'}<button data-action="choose" data-value="skip">这题先过${icon('next')}</button></div>`];
@@ -136,7 +136,7 @@ function demand(s,read,prefs) {
       return ['答题赢金币',who(s)+`<div class="feature compact">${item(b.item)}<h3>${b.name}摊的考题</h3>${read}</div>
         <div class="stall-question"><p class="question">${q[0]}</p>${soundClue(o.q,prefs)}</div><div class="choices">${o.order.map((index,i)=>
           go(i,`<i>${'甲乙丙'[i]}</i><strong>${q[index+1]}</strong>${icon('next')}`,'answer-option')).join('')}</div>`+
-        msg('答对赚 300 金币，冇答对也有 60 金币。')];
+        msg(`答对赚 ${quizPrize(s,true)} 金币，冇答对也有 ${quizPrize(s,false)} 金币。`)];
     }
     case 'answer': {
       const q=QUIZ[o.q];
@@ -152,9 +152,10 @@ function demand(s,read,prefs) {
         row(go('ok',e.type==='walk'?'出发':'好嘞'))];
     }
     case 'rail': {
+      const fare=ticketCost(s);
       return ['搭乘高铁',who(s)+`<div class="feature compact">${item(4)}<h3>下一站，克哪块？</h3></div>`+
-        msg(`车票 ${coins(TICKET)}，选好就坐到那一站。高铁不领起点钱咧。`)+
-        `<div class="choices">${o.options.map(n=>listPlace(s,n,'choose',n,'',p.cash<TICKET)).join('')}</div>`+
+        msg(`车票 ${coins(fare)}，选好就坐到那一站。高铁不领起点钱咧。`)+
+        `<div class="choices">${o.options.map(n=>listPlace(s,n,'choose',n,'',p.cash<fare)).join('')}</div>`+
         row(go('skip','歇一哈，领 80 金币','soft'))];
     }
     case 'gift':
@@ -212,9 +213,10 @@ function itemsDialog(s,id) {
     (use?row(btn('close','','取消','soft'),btn('double','',icon('die')+'使用双骰卡')):row(ok()))];
 }
 function playerPage(s,pid) {
-  const p=s.players[pid], lots=owns(s,pid), net=assets(s,pid);
+  const p=s.players[pid], lots=owns(s,pid), net=assets(s,pid), hero=CHARACTERS[p.character];
   return ['玩家资产',`<div class="identity" style="${stylePlayer(p.character)}">${avatar(p.character)}<div><h3>${esc(p.name)}</h3>
     <p>${p.out?'已出局':boardFor(s)[p.pos].name+' · 已完成 '+p.laps+' 圈'}</p></div><div class="total"><span>总资产</span>${coins(net)}</div></div>`+
+    (s.skills&&hero.skill?`<div class="skill-banner" style="${stylePlayer(p.character)}"><b>${hero.skill}</b><span>${hero.skillDesc}</span></div>`:'')+
     facts(fact('现金',coins(p.cash)),fact('地盘价值',coins(net-p.cash)),fact('累计收租',coins(p.income)))+
     (p.stamps&&boardFor(s)===BOARD?`<button class="profile-album" data-action="album" data-value="${pid}">${icon('book')}荆楚图鉴　${p.stamps.length} / 16 枚印记 ${icon('next')}</button>`:'')+
     `<div class="small-title">名下地盘 <span>${lots.length} 处</span></div>`+
@@ -231,14 +233,14 @@ function leaderboard(s,done=false) {
   const winners=list.filter(tied);
   const head=done?`<div class="champion">${icon('trophy')}<div class="toppers">${winners.map(p=>avatar(p.character)).join('')}</div>
     <h3>${winners.map(p=>esc(p.name)).join('、')}${winners.length>1?'并列第一':'荣登榜首'}</h3>
-    <p>第 ${s.round} 轮 · ${list.filter(p=>!p.out).length===1?'仅一人留在场上':'荆楚之旅圆满结束'}</p></div>`:'';
+    <p>第 ${s.round} 轮 · ${list.filter(p=>!p.out).length===1?'仅一人留在场上':'荆楚之旅圆满结束'}${s.skills?' · 荆楚奇才':''}</p></div>`:'';
   return [done?'本局结算':'资产排行',head+
     `<div class="leaderboard">${list.map((p,i)=>`<button class="rank-row" data-action="player" data-value="${p.id}">
       <b class="rank-no">${done&&tied(p)?1:i+1}</b>${avatar(p.character)}
       <span><strong>${esc(p.name)}</strong><small>${p.out?'已出局':'现金 '+num(p.cash)+' · '+p.plots+' 处地盘'}</small></span>
       ${coins(p.net)}${icon('next')}</button>`).join('')}</div>`+
     msg('总资产为现金与地盘价值之和，包含升级投入。')+
-    (done?row(btn('close','','查看棋盘','soft'),s.network?btn('arena','',icon('players')+'回牌桌'):btn('setup','',icon('restart')+'再来一局')):'')];
+    (done?row(btn('close','','查看棋盘','soft'),btn('poster','',icon('download')+'保存战报图','teal'),s.network?btn('arena','',icon('players')+'回牌桌'):btn('setup','',icon('restart')+'再来一局')):'')];
 }
 
 function options(action,values,selected,labels) {
@@ -247,18 +249,20 @@ function options(action,values,selected,labels) {
 }
 function setup(draft,s) {
   const {seats,players,limit,size}=draft;
+  const skills=draft.skills?1:0;
   return ['新对局',
-    `<div class="setup-row"><b>几个人玩</b>${options('seats',[2,3,4],seats,['2 人','3 人','4 人'])}</div>
+    `<div class="setup-row seats-pick"><b>几个人玩</b>${options('seats',[2,3,4,5,6],seats,['2 人','3 人','4 人','5 人','6 人'])}</div>
     <div class="setup-row route-pick"><b>走哪条线</b>${options('size',[44,28],size,['文化大环线 44 格','经典 28 格'])}</div>
     <div class="setup-row lengths"><b>玩几轮</b>${options('length',LENGTHS,limit,LENGTHS.map(n=>n+' 轮'))}</div>
     <div class="setup-row purse"><b>起手金币</b>${options('purse',PURSES,draft.initial,PURSES.map(num))}</div>
-    <div class="small-title">挑个伙计 <span>点头像换人，点名字改个名</span></div>
+    <div class="setup-row skill-pick"><b>玩法模式</b>${options('skills',[0,1],skills,['经典均衡','荆楚奇才'])}</div>
+    <div class="small-title">挑个伙计 <span>${skills?'各角色带专属绝活，点头像查看':'点头像换人，点名字改个名'}</span></div>
     <div class="seat-list">${players.slice(0,seats).map((p,i)=>
       `<div class="seat"><button class="pick-avatar" data-action="avatar" data-value="${i}" aria-label="玩家 ${i+1} 更换角色">${avatar(p.character)}</button>
         <input aria-label="玩家 ${i+1} 名字" data-seat="${i}" value="${esc(p.name)}" maxlength="6" placeholder="${CHARACTERS[p.character].name}" autocomplete="off">
         ${i===0?'<b class="host">'+icon('person')+' 玩家 1</b>':`<button class="switch-player ${p.bot?'auto':''}" data-action="bot" data-value="${i}">${icon(p.bot?'robot':'person')}${p.bot?'电脑':'同屏'} ${icon('restart')}</button>`}
       </div>`).join('')}</div>`+
-    msg('点“电脑”换成同屏，跟伙计轮流甩骰子。')+
+    msg(skills?'「荆楚奇才」已开启：六位荆楚角色各自拥有专属被动技能。':'点“电脑”换成同屏，跟伙计轮流甩骰子。')+
     (s.phase!=='done'&&(s.phase!=='ready'||s.turn||s.round>1)?msg('开新局会把这盘的进度换掉咧。','warning'):'')+
     row(btn('close','','取消','soft'),btn('launch','',icon('flag')+'开玩咯'))];
 }
@@ -268,7 +272,7 @@ function rules(s) {
     <h3>甩骰出发</h3>
     <p>每人起手有 ${coins(s.initial??INITIAL)} 和三种道具各一件。点“甩骰子”或按空格键，确认点数和目的地后点“前进”，也可以再按一次空格键。下一格才是头一格，几点就顺时针走几格。双骰取两颗点数之和。沿途标号显示已走格数，机遇加走和高铁直达单独结算。</p>
     <p>经过起点领 ${coins(LAP)}，正好停在起点再得 ${coins(150)}。每人行动一次为一轮，下一轮由前一位先手的下家先走。</p>
-    <p>单机点设置可开“掷骰后自动前进”，也能延长到 100 轮。联机等一哈就会照点数自动走。</p>
+    <p>单机点设置可开“掷骰后自动前进”，也能延长到 200 轮。联机等一哈就会照点数自动走。</p>
     <h3>在 3D 棋盘上游玩</h3>
     <p>按住“甩骰子”向上滑，松手抛出骰子。点棋子打招呼。点地标近看，左右箭头换站，点“地点详情”查地价、租金与文化故事。“本站一问”可以练一道本地题，不影响对局。近看时点编钟、琴弦或节庆模型的不同部位，试着演奏。拖动画面转动视角，用滚轮或双指缩放。点“跟随”或按 Esc 回到棋子。右侧可以俯瞰、切换日照和全屏游玩，顶部可换平面棋盘。</p>
     <p>点“驾船游江”或江上的帆船，点江面、拖摇杆，或用方向键和 WASD 掌舵。点灯名或“驶向江灯”可自动航行。留心偶尔浮出水面的江豚，点它可以看介绍。每到一站，答对题点亮桥灯。进度留在本机。单机游江会暂停，联机时倒计时照走。</p>
@@ -297,7 +301,7 @@ function rules(s) {
     <p>总资产等于现金加上地价和全部升级投入。相同时依次比较现金、地盘数量，仍相同则并列。</p>
     <p>现金付不起租金或事件开销时，从价值最低的地盘开始按投入的 75% 自动转让。仍付不起则交出剩余现金并出局。</p>
     <h3>联机喊伙计，或请 AI 上桌</h3>
-    <p>从游戏网址点“联机”，开好桌把邀请发给伙计。想跟 AI 比一盘，就点“请 AI 上桌”。凑齐两到四人，大家点准备，房主开局。</p>
+    <p>从游戏网址点“联机”，开好桌把邀请发给伙计。想跟 AI 比一盘，就点“请 AI 上桌”。凑齐两到六人，大家点准备，房主开局。</p>
     <p>每步考虑 150 秒，超时电脑先走。点“牌桌”可以接手。答题、掷骰都由服务器记账，你的单机存档照旧留到。</p>
     <h3>和朋友一起玩</h3>
     <p>选择“新对局”，把电脑切换为同屏玩家。大家可以在同一台设备上轮流掷骰。进度自动保存在当前浏览器，也可在设置中导出。</p>
@@ -349,7 +353,7 @@ export function dialogHTML(view,s,prefs,draft,durable,hasBack) {
     case 'log':result=['对局动态',`<ul class="history">${s.logs.map(v=>logLine(s,v,true)).join('')}</ul>`];break;
     case 'setup':result=setup(draft,s);break;
     case 'avatar':result=['选择角色',`<div class="characters">${CHARACTERS.map((c,i)=>
-      `<button data-action="assign" data-value="${i}" style="${stylePlayer(i)}">${avatar(i)}<b>${c.name}</b>
+      `<button data-action="assign" data-value="${i}" style="${stylePlayer(i)}" title="${c.skill ? c.skill + '：' + c.skillDesc : ''}">${avatar(i)}<b>${c.name}</b>${c.title?`<small class="char-title">${c.title}</small>`:''}${c.skill?`<small class="char-skill"><b>${c.skill}</b> · ${c.skillDesc}</small>`:''}
         <span>${draft.players[value].character===i?'当前角色':draft.players.slice(0,draft.seats).some(q=>q.character===i)?'交换角色':'选择'}</span></button>`).join('')}</div>`];break;
     case 'rules':result=rules(s);break;
     case 'album':result=album(s,value);break;
@@ -427,8 +431,9 @@ function entry(s,id) {
       b.type==='festival'?btn('practice',id,icon('star')+'开始排练'):grand?btn('back','','返回','teal'):'')];
 }
 
-function concert(b,score,practice) {
+function concert(b,score,practice,s) {
   const state=score.finished, id=b.art-20;
+  const winPrize=s?festivalPrize(s,true):320, basePrize=s?festivalPrize(s,false):80;
   const message=state==='win'?'四拍全对，配合得真好！':state==='miss'?'这拍没对上，再听听前面的示范吧。':b.task;
   return `<div class="concert-header">${sceneIcon(b)}<div><small>${b.city}</small><h3>${b.title}</h3></div></div>
     <p class="concert-story">${b.hint}</p>
@@ -439,8 +444,8 @@ function concert(b,score,practice) {
     </div>`+
     (practice?msg('自由排练，不消耗道具，不影响对局。')+
       row(btn('back','','返回','soft'),btn('repeat',id,icon('restart')+'换一段','teal')):
-      msg('依次点对四拍得 320 金币，失误或观演得 80 金币。')+
-      row(go('skip','只观演 · 领 80 金币','soft')));
+      msg(`依次点对四拍得 ${winPrize} 金币，失误或观演得 ${basePrize} 金币。`)+
+      row(go('skip',`只观演 · 领 ${basePrize} 金币`,'soft')));
 }
 
 function atlas(s) {

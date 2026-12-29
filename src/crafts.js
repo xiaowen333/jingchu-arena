@@ -360,3 +360,194 @@ export function hotDryNoodles(m){
   }
 }
 
+// Six sculpted Hubei cultural board tokens (+Z faces the visitor, +Y is up).
+function figurineBody(m,coat,sash,sleeve,hand,boot){
+  m.ball(coat,0,.375,0,.312,.352,.248,14,9);
+  m.post(sash,0,.218,0,.306,.058,16,.306);
+  for(const s of both){
+    m.ball(boot,s*.152,.112,.072,.142,.105,.156,10);
+    m.ball(sleeve,s*.286,.404,0,.128,.215,.156,10,7,0,s*.41);
+    m.ball(hand,s*.352,.252,.052,.11,.126,.104,9);
+  }
+}
+function figurineEyes(m,x,y,z,blush=0xff968a){
+  for(const s of both){
+    m.ball(0x221a22,s*x,y,z,.066,.086,.054,12,8);
+    m.ball(0x1ffffff,s*x-.014,y+.032,z+.046,.022,.025,.018,8);
+    m.ball(blush,s*(x+.105),y-.105,z-.025,.072,.04,.032,8);
+  }
+}
+export function mascot(m,id=0){
+  const kind=((id%6)+6)%6;
+  if(kind===0){
+    // 0: 黄鹤仔 (黄鹤楼祥鹤) — auspicious white crane, crimson crown, golden beak & cloud collar
+    const cream=0xfffcf2,slate=0x28303b,crimson=0xdd2e24;
+    figurineBody(m,0xce4435,gold,0xce4435,cream,slate);
+    m.ball(gold,0,.385,.252,.052,.052,.034,10);
+    for(let i=0;i<8;i++){
+      const a=i*tau/8;
+      m.ball(gold,sin(a)*.252,.545,cos(a)*.215,.088,.055,.072,8,5);
+    }
+    for(const s of both){
+      m.ball(cream,s*.31,.45,-.12,.145,.26,.14,10,6,0,-s*.34);
+      m.ball(slate,s*.35,.32,-.2,.105,.185,.095,8,5,0,-s*.45);
+      m.ball(cream,s*.42,.88,.02,.12,.085,.09,8,5,0,-s*.25);
+    }
+    for(let i=-1;i<=1;i++)m.ball(i?slate:cream,i*.11,.36,-.32,.11,.085,.17,8,5,0,i*.25);
+    m.ball(cream,0,.95,0,.46,.43,.42,20,13);
+    m.ball(crimson,0,1.35,.04,.245,.12,.225,14,8);
+    curve(m,gold,[[0,1.36,-.08],[.03,1.53,-.18],[.09,1.64,-.1]],.036,6);
+    m.ball(lemon,.09,1.64,-.1,.045);
+    m.beam(gold,[0,.845,.36],[0,.795,.685],.108,.016,10);
+    m.beam(0xd98016,[0,.81,.38],[0,.78,.58],.065,.012,8);
+    figurineEyes(m,.185,.97,.385,0xff9a8a);
+    return;
+  }
+  if(kind===1){
+    // 1: 豚小江 (长江微笑江豚) — smooth finless melon forehead, Yangtze smile, flippers & tail flukes
+    const bodyBlue=0x62a3d4,deepBlue=0x2b75b3,belly=0xe4f4ff;
+    figurineBody(m,deepBlue,0x8cd0f4,0x3c8ac4,bodyBlue,0x1d4d78);
+    m.ball(belly,0,.535,.065,.265,.14,.205,12,6);
+    for(const s of both){
+      m.ball(0x3f84bb,s*.34,.38,.08,.175,.09,.12,10,6,0,s*.48);
+      m.ball(bodyBlue,s*.22,.24,-.47,.255,.076,.172,10,6,0,s*.27);
+    }
+    m.beam(0x468bc2,[0,.29,-.18],[0,.26,-.45],.135,.075,10);
+    m.ball(bodyBlue,0,.95,0,.495,.465,.46,22,14);
+    m.ball(0x98cef2,-.08,1.22,.22,.22,.13,.19,12,7,0,.22);
+    m.ball(belly,0,.785,.155,.465,.305,.365,18,10);
+    m.ball(belly,0,.78,.41,.255,.118,.152,12,7);
+    for(const s of both){
+      m.beam(0x1b3e5e,[0,.745,.518],[s*.11,.764,.504],.016,.016,6);
+      m.beam(0x1b3e5e,[s*.11,.764,.504],[s*.205,.808,.455],.016,.013,6);
+    }
+    figurineEyes(m,.198,.948,.422,0xff9ab2);
+    return;
+  }
+  if(kind===2){
+    // 2: 莲藕娃 (洪湖粉藕仙) — scalloped lotus-leaf hat, pink lotus flower & lotus-root chest medallion
+    const leaf=0x268e66,deepLeaf=0x165a40,skin=0xffecd6,lotus=0xf05f8d,softPink=0xffa0bd;
+    figurineBody(m,0x258663,softPink,0x258663,skin,deepLeaf);
+    m.ball(0xf8e5c8,0,.405,.258,.115,.088,.038,14,8);
+    for(let i=0;i<6;i++){
+      const a=i*tau/6;
+      m.ball(0x945d2c,i?sin(a)*.055:0,.405+(i?cos(a)*.038:0),.29,.016);
+    }
+    m.ball(skin,0,.905,0,.445,.405,.395,20,12);
+    for(const s of both)m.ball(ink,s*.34,1.06,.16,.13,.11,.13,8,5);
+    // Broad scalloped emerald lotus-leaf hat + radiating ribs
+    m.post(deepLeaf,0,1.22,0,.60,.075,18,.52);
+    m.ball(leaf,0,1.275,0,.64,.135,.62,20,10);
+    for(let i=0;i<10;i++){
+      const a=i*tau/10;
+      m.ball(i%2?leaf:0x2ea073,sin(a)*.56,1.245,cos(a)*.54,.145,.065,.145,8,5);
+      if(i%2===0)m.beam(0x76dbab,[0,1.39,0],[sin(a)*.54,1.28,cos(a)*.52],.018,.01,5);
+    }
+    // Blooming pink lotus flower on top of the hat
+    for(let i=0;i<6;i++){
+      const a=i*tau/6;
+      m.ball(lotus,sin(a)*.175,1.45,cos(a)*.175,.105,.155,.072,8,5,0,-sin(a)*.55);
+    }
+    for(let i=0;i<5;i++){
+      const a=i*tau/5+.3;
+      m.ball(softPink,sin(a)*.095,1.525,cos(a)*.095,.075,.135,.06,8,5);
+    }
+    m.ball(lemon,0,1.535,0,.078,.065,.078,10,6);
+    for(const s of both)m.beam(0x853b34,[0,.745,.395],[s*.078,.768,.382],.014,.014,6);
+    figurineEyes(m,.175,.905,.365,0xff82a5);
+    return;
+  }
+  if(kind===3){
+    // 3: 楚凤儿 (荆州火凤使) — Chu black-gold lacquer wings, rose-vermilion phoenix & sweeping triple crest
+    const rose=0xb83b68,obsidian=0x221b24,faceCream=0xfff2de;
+    figurineBody(m,obsidian,gold,obsidian,faceCream,0x16111a);
+    for(const s of both){
+      m.beam(red,[0,.32,.25],[s*.18,.53,.21],.048,.045,6);
+      m.beam(gold,[0,.29,.265],[s*.2,.51,.225],.02,.02,5);
+      // Flaring black-and-gold Chu lacquerware wings
+      for(let i=0;i<3;i++){
+        m.ball(i===1?red:obsidian,s*(.36+i*.11),.52+i*.12,-.16-.04*i,.18,.075,.09,8,5,0,s*(.35+i*.22));
+        m.ball(gold,s*(.38+i*.1),.55+i*.11,-.12-.04*i,.12,.032,.045,7,4,0,s*(.35+i*.22));
+      }
+    }
+    // Tiered phoenix tail plumes behind
+    for(let i=-1;i<=1;i++){
+      curve(m,i===0?verm:rose,[[i*.08,.32,-.22],[i*.18,.56,-.48],[i*.24,.92,-.54]],.052,6);
+      m.ball(gold,i*.24,.94,-.54,.062,.092,.048,8,5);
+    }
+    m.ball(rose,0,.935,0,.46,.425,.42,20,13);
+    m.ball(faceCream,0,.88,.12,.385,.325,.35,16,10);
+    m.ball(lit,0,1.12,.395,.058,.085,.038,8,5);
+    // Sweeping triple fire-phoenix crest
+    curve(m,verm,[[0,1.26,.04],[0,1.52,-.04],[0,1.69,-.16]],.068,7);
+    m.ball(lit,0,1.68,-.16,.075,.11,.06,8,5);
+    for(const s of both){
+      curve(m,rose,[[s*.09,1.24,.02],[s*.26,1.46,-.08],[s*.38,1.58,-.18]],.055,6);
+      m.ball(gold,s*.38,1.58,-.18,.058,.082,.048,8,5);
+    }
+    m.beam(gold,[0,.835,.375],[0,.79,.635],.092,.015,9);
+    figurineEyes(m,.18,.94,.388,0xff8ea4);
+    return;
+  }
+  if(kind===4){
+    // 4: 编钟童 (随州楚乐官) — royal Chu purple robe, Zenghouyi bronze chime-bell cap & mallet
+    const purple=0x7d52b0,bronze=0xc28c34,patina=0x2a9480,skin=0xffe8cc;
+    figurineBody(m,purple,gold,purple,skin,0x3b215e);
+    for(const s of both){
+      m.beam(gold,[0,.35,.255],[s*.18,.53,.215],.028,.026,6);
+      // Hanging purple & gold ear-guard tassels
+      m.beam(purple,[s*.44,1.06,0],[s*.48,.72,.04],.055,.042,6);
+      m.ball(gold,s*.48,.68,.04,.058);
+    }
+    m.ball(bronze,0,.35,.268,.058,.065,.04,10);
+    // Tiny chime-bell mallet in right hand
+    m.beam(wood,[.36,.24,.08],[.44,.52,.22],.024,.022,6);
+    m.ball(gold,.44,.54,.23,.068,.052,.052,9);
+    m.ball(skin,0,.89,0,.435,.395,.395,20,12);
+    // Zenghouyi bronze chime-bell cap (曾侯乙编钟)
+    m.post(patina,0,1.195,0,.515,.085,16,.495);
+    m.post(gold,0,1.235,0,.502,.024,16,.495);
+    m.post(bronze,0,1.38,0,.485,.28,12,.305);
+    m.post(gold,0,1.545,0,.17,.055,12,.17);
+    m.post(0xa67224,0,1.625,0,.085,.14,10,.082);
+    m.ball(gold,0,1.695,0,.065);
+    // Raised bronze bosses (枚) around the chime-bell
+    for(let row=0;row<2;row++){
+      const y=1.315+row*.09,rad=.445-row*.055;
+      for(let j=0;j<8;j++){
+        const a=(j+.5)*tau/8;
+        if(abs(sin(a))<.28&&cos(a)>0)continue;
+        m.ball(lemon,sin(a)*rad,y,cos(a)*rad,.032);
+      }
+    }
+    m.ball(0xd94e4c,0,.74,.382,.088,.048,.034,10,6);
+    figurineEyes(m,.175,.90,.37,0xff949e);
+    return;
+  }
+  // 5: 神农猴 (神农架金丝猴) — fluffy golden-orange mane, sky-blue face, forest cloak & curled golden tail
+  const mane=0xeb8f1e,sunFur=0xf9bc46,skyFace=0x9bd7f5,muzzle=0xfff2d6;
+  figurineBody(m,0x2a7d52,sunFur,0xc47818,0xf2a532,0x5c3010);
+  for(const s of both){
+    m.beam(sunFur,[0,.38,.25],[s*.2,.53,.205],.03,.026,6);
+    // Round golden-orange monkey ears with peach inner hollows
+    m.ball(mane,s*.485,.975,-.02,.15,.15,.095,10,6);
+    m.ball(0xffd0a6,s*.485,.975,.055,.088,.088,.045,8,5);
+    // Fluffy golden cheek tufts
+    m.ball(sunFur,s*.445,.80,.06,.165,.12,.12,9,6,0,s*.25);
+  }
+  // Curled golden monkey tail behind
+  curve(m,mane,[[0,.28,-.22],[.26,.40,-.45],[.38,.74,-.46],[.22,1.02,-.36],[.08,.96,-.32]],.068,7);
+  m.ball(sunFur,.08,.96,-.32,.075);
+  // Fluffy golden-orange head & spiky crown tuft
+  m.ball(mane,0,.945,0,.49,.45,.43,22,14);
+  for(const [dx,dy,dz,rx,ry] of [[0,1.42,.02,.13,.16],[-.16,1.36,.04,.11,.13],[.16,1.36,.04,.11,.13]])
+    m.ball(sunFur,dx,dy,dz,rx,ry,.11,9,6);
+  // Iconic Shennongjia sky-blue face mask + warm cream muzzle + cute snub nose
+  m.ball(skyFace,0,.945,.15,.385,.33,.325,18,11);
+  m.ball(muzzle,0,.785,.325,.248,.148,.182,14,8);
+  m.ball(0xcf744e,0,.855,.488,.058,.042,.038,10,6);
+  for(const s of both)m.beam(0x5e3118,[0,.748,.502],[s*.095,.775,.488],.015,.015,6);
+  figurineEyes(m,.175,.965,.412,0xff96a4);
+}
+
+

@@ -8,6 +8,20 @@ import page from '../public/live.html';
 const stories=archive(tales);
 const documentHeaders={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache',
   'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
+const visitors=new Map();
+function throttle(key,enter){
+  const now=Date.now();
+  let item=visitors.get(key);
+  if(!item||item.end<=now){
+    if(visitors.size>=4096){
+      for(const [k,v] of visitors)if(v.end<=now)visitors.delete(k);
+      if(visitors.size>=4096)visitors.delete(visitors.keys().next().value);
+    }
+    item={end:now+60_000,calls:0,enters:0};
+    visitors.set(key,item);
+  }
+  return ++item.calls<=1800&&(!enter||++item.enters<=60);
+}
 export default {
   async fetch(request,env){
     const {pathname}=new URL(request.url);
@@ -20,12 +34,13 @@ export default {
         const reject=async()=>{throw new Error('Missing authenticated caller');};
         return handle(request,reject,{subject:'discovery'});
       }
+      const caller=subject||request.headers.get('cf-connecting-ip')||'anon';
       const run=pathname==='/api/arena'?async input=>{
         const reply=await service(input);
         if(reply.status==='lobby')reply.hosted=true;
         return reply;
       }:service;
-      return handle(request,run,{subject});
+      return handle(request,run,{subject,limit:enter=>throttle(caller,enter)});
     }
     if((pathname==='/'||pathname==='/index.html')&&['GET','HEAD'].includes(request.method)){
       return new Response(request.method==='HEAD'?null:page,{headers:documentHeaders});

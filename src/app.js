@@ -1,23 +1,62 @@
 import {connectArena} from './arena.js';
 import { CHARACTERS, ALBUM, SCENES, boardFor, sceneIndex } from './data.js';
-import { createGame, restoreGame, templates, act, computer, current, movement, INITIAL, PURSES, validSave, festivalPattern, hasPlayer, BOT_TEMPO } from './game.js';
-import { render as paint } from './screen.js';
-import {syncWorld,pause3D,resume3D,cityMode,visit3D} from './expedition.js';
+import { createGame, restoreGame, act, computer, current, movement, INITIAL, PURSES, validSave, festivalPattern, hasPlayer, BOT_TEMPO } from './game.js';
+import { render as paint, showEmote } from './screen.js';
 import {hasNarratives,recorded,useStories,onlyPeople,stamp} from './stories.js';
 import {endNarration,silenceNarration,speakView,addNativeCard,welcome} from './narration.js';
 import { dialogHTML } from './dialogs.js';
 import { mountOral,hasStories } from './oral.js';
 import { mountSoundtrip } from './soundtrip.js';
 import {related} from './listen-related.js';
-import { mountVoicebook } from './voicebook.js';
 import { play, playNote, playRecording, playDub, playObject, silenceEffects, audioEnabled, unlock, ambientScene, duckEffects, clearClue, playClue } from './sound.js';
-import { mountGallery, EXHIBITS } from './gallery.js';
+import { EXHIBITS } from './exhibits.js';
 import { initGuide,recordingsReady,canRead,stopTalking,announce,cueOnOpen,dialogSpeech,rollWords,feedback,reportingRoll,phraseSpeech,listenSpec } from './guide.js';
 import { recordAnswer, beginStudy, studyAnswer, pickQuestion } from './learning.js';
 import {catalogFor,advanceCatalog,mountCatalog,quizAddress} from './question-index.js';
 
 import {HEARING} from './curriculum.js';
 import {PLACE_SOUNDS} from './place-sounds.js';
+
+let worldMod=null,worldLoading=null,pendingSync=null,pendingMode=null,pendingVisit=null,worldPaused=false;
+function loadWorld(api){
+  if(worldMod||worldLoading)return;
+  worldLoading=import('./expedition.js').then(mod=>{
+    worldMod=mod;worldLoading=null;
+    if(pendingSync){
+      const args=pendingSync;pendingSync=null;
+      mod.syncWorld(...args);
+      if(args[1].world){
+        if(pendingMode){const m=pendingMode;pendingMode=null;mod.cityMode(...m);}
+        if(pendingVisit!=null){const v=pendingVisit;pendingVisit=null;mod.visit3D(v);}
+        if(worldPaused)mod.pause3D();
+      }
+    }
+  }).catch(err=>{
+    worldLoading=null;pendingSync=pendingMode=pendingVisit=null;
+    console.error('无法加载 3D 模块',err);
+    api?.fallback();
+  });
+}
+function syncWorld(state,options,api){
+  if(worldMod)return worldMod.syncWorld(state,options,api);
+  if(!options.world){
+    pendingSync=pendingMode=pendingVisit=null;
+    document.body.classList.remove('world','wide-world');
+    return;
+  }
+  pendingSync=[state,options,api];
+  loadWorld(api);
+}
+function pause3D(){worldPaused=true;worldMod?.pause3D();}
+function resume3D(){worldPaused=false;worldMod?.resume3D();}
+function cityMode(mode,index){
+  if(worldMod)return worldMod.cityMode(mode,index);
+  pendingMode=[mode,index];
+}
+function visit3D(id){
+  if(worldMod)return worldMod.visit3D(id);
+  pendingVisit=id;
+}
 
 const GAME='jingchu.save.3', SETTINGS='jingchu.settings';
 const dialog=document.getElementById('modal');
@@ -87,7 +126,7 @@ function liveStatus(room){
   clearTimeout(clockId);
   statusEl.hidden=!room;
   if(!room)return;
-  const base=room.status==='lobby'?'等伙计 · '+room.seats.length+'/4':room.status==='done'?'已结算':
+  const base=room.status==='lobby'?'等伙计 · '+room.seats.length+'/'+CHARACTERS.length:room.status==='done'?'已结算':
     room.seats[room.you].auto?'电脑托管':room.game.turn===room.you?'轮到你咧':'等一哈';
   const localDeadline=Date.now()+(room.due-room.serverTime);
   function update(){
@@ -164,6 +203,7 @@ function arenaUpdate(next,packet,previous,op,first){
 }
 function arenaSpeak(id){announce({id:'net'+id});}
 const arena=connectArena({notify,unlock,status:liveStatus,speak:arenaSpeak,
+  emote(e){showEmote(e);if(!document.hidden)play('tap');},
   pause(){pause3D();clearTimeout(timer);stopTalking();silenceEffects();},
   resume(){if(!dialog.open){resume3D();schedule();}},
   enter(){
@@ -181,8 +221,10 @@ const arena=connectArena({notify,unlock,status:liveStatus,speak:arenaSpeak,
 function makeDraft() {
   const players=s.players.map(({name,character,bot})=>({name,character,bot}));
   const seats=players.length;
-  for(const a of templates()) if(!players.some(p=>p.character===a.character)) players.push({...a,bot:true});
-  return {seats,initial:INITIAL,limit:s.limit,size:s.version===2?44:s.land.length,players};
+  CHARACTERS.forEach((c,character)=>{
+    if(!players.some(p=>p.character===character)) players.push({character,name:c.name,bot:true});
+  });
+  return {seats,initial:INITIAL,limit:s.limit,size:s.version===2?44:s.land.length,skills:!!s.skills,players};
 }
 
 let songTimers=[];
@@ -278,10 +320,19 @@ function showView(focusAction) {
   }
   if(view.type==='voicebook'){
     silenceEffects();ambientScene(-1);
-    const leave=mountVoicebook(dialog,prefs,view.value);
-    unmount=()=>{leave();updateSoundscape();};
+    let alive=true,leave=null;
+    unmount=()=>{alive=false;leave?.();updateSoundscape();};
+    import('./voicebook.js').then(({mountVoicebook})=>{
+      if(alive)leave=mountVoicebook(dialog,prefs,view.value);
+    }).catch(()=>{if(alive)notify('配音台加载失败，请稍后重试。');});
   }
-  if(view.type==='gallery')unmount=mountGallery(dialog,view.value,prefs,playObject,unlock,card=>{view.observation=card;});
+  if(view.type==='gallery'){
+    let alive=true,leave=null;
+    unmount=()=>{alive=false;leave?.();};
+    import('./gallery.js').then(({mountGallery})=>{
+      if(alive)leave=mountGallery(dialog,view.value,prefs,playObject,unlock,card=>{view.observation=card;});
+    }).catch(()=>{if(alive)notify('3D 荆楚馆加载失败，请稍后重试。');});
+  }
   const body=dialog.querySelector('.dialog-body');
   addNativeCard(view,s,prefs,body,stopClueButton);
   if(view.scroll) body.scrollTop=view.scroll;
@@ -662,6 +713,14 @@ function command(action,v,button) {
     case 'length':draft.limit=v;showView(action);break;
     case 'purse':if(draft&&PURSES.includes(v)){draft.initial=v;showView(action);}break;
     case 'size':draft.size=v;showView(action);break;
+    case 'skills':if(draft){draft.skills=Boolean(v);showView(action);}break;
+    case 'emote':if(arena.active&&Number.isInteger(v))arena.emote(v);break;
+    case 'poster':
+      import('./poster.js').then(({exportPoster})=>{
+        exportPoster(s);
+        notify('收官战报图已保存！');
+      }).catch(()=>notify('战报图生成失败，请稍后重试。'));
+      break;
     case 'extend':
       if(act(s,{type:'extend',value:v})) {
         store(GAME,s);
@@ -681,7 +740,7 @@ function command(action,v,button) {
       back();break;
     }
     case 'launch':
-      begin(createGame({players:draft.players.slice(0,draft.seats),limit:draft.limit,size:draft.size,initial:draft.initial}));
+      begin(createGame({players:draft.players.slice(0,draft.seats),limit:draft.limit,size:draft.size,initial:draft.initial,skills:!!draft.skills}));
       play('turn');welcome(prefs);break;
     case 'other-plot':nowView().value=v;showView();break;
     case 'setup':draft=makeDraft();open(action,v);break;

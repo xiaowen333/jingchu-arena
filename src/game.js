@@ -8,7 +8,8 @@ export const PURSES = [2200,INITIAL,8000,12000];
 export const LAP = 500;
 export const TICKET = 120;
 export const CAP = 3;
-export const LENGTHS = [12,20,32,50,80,100];
+export const MAX_PLAYERS = CHARACTERS.length;
+export const LENGTHS = [12,20,32,50,80,100,150,200];
 export const BOT_TEMPO = 2.1;
 export const SAVE_VERSION = 3;
 const money = n => n.toLocaleString('en-US');
@@ -32,8 +33,15 @@ export function movement(s) {
 export const hasPlayer = s => s.players.some(p => !p.bot && !p.out);
 export const owns = (s,who) => boardFor(s).filter(b => s.land[b.id]?.owner === who);
 export const companion = (s,pid) => CHARACTERS[s.players[pid].character];
-export const cost = (s,id) => boardFor(s)[id].price / 2;
-export const capital = (s,id) => s.land[id] ? boardFor(s)[id].price + (s.land[id].level-1) * cost(s,id) : 0;
+const hasSkill = (s,charId,pid=s.turn) => Boolean(s.skills && s.players[pid]?.character === charId);
+const baseCost = (s,id) => boardFor(s)[id].price / 2;
+export const lapAward = (s,pid=s.turn) => LAP + (hasSkill(s,0,pid) ? 80 : 0);
+export const ticketCost = (s,pid=s.turn) => hasSkill(s,1,pid) ? TICKET / 2 : TICKET;
+export const quizPrize = (s,right,pid=s.turn) => (right ? 300 : 60) + (hasSkill(s,2,pid) ? 60 : 0);
+export const festivalPrize = (s,matched,pid=s.turn) => (matched ? 320 : 80) + (hasSkill(s,2,pid) ? 60 : 0);
+export const visitPrize = (s,right,pid=s.turn) => right ? (hasSkill(s,4,pid) ? 120 : 80) : 0;
+export const cost = (s,id,pid=s.turn) => hasSkill(s,5,pid) ? Math.round(baseCost(s,id) * 0.85 / 10) * 10 : baseCost(s,id);
+export const capital = (s,id) => s.land[id] ? boardFor(s)[id].price + (s.land[id].level-1) * baseCost(s,id) : 0;
 export const refund = (s,id) => Math.floor(capital(s,id)*.75);
 export const assets = (s,pid) => s.players[pid].cash + owns(s,pid).reduce((a,b)=>a+capital(s,b.id),0);
 export const ranking = s => s.players.map((p,i)=>({id:i, ...p, net:assets(s,i), plots:owns(s,i).length}))
@@ -51,17 +59,18 @@ export function rent(s,id,level = s.land[id]?.level || 1) {
 }
 export const canUpgrade = (s,id) => s.phase==='ready' && !s.built && s.land[id]?.owner === s.turn &&
   s.land[id].level < 3 && current(s).cash >= cost(s,id);
-export function templates() {
-  return CHARACTERS.map((c,i) => ({character:i, name:c.name, bot:i !== 0}));
+export function templates(count = MAX_PLAYERS) {
+  return CHARACTERS.slice(0, count).map((c,i) => ({character:i, name:c.name, bot:i !== 0}));
 }
-export function createGame({players=templates(),limit=50,seed,size=BOARD.length,initial=INITIAL}={}) {
-  if (!PURSES.includes(initial) || ![CLASSIC.length,BOARD.length].includes(size) || !LENGTHS.includes(limit) || !Array.isArray(players) || players.length<2 || players.length>4 ||
+export function createGame({players=templates(4),limit=50,seed,size=BOARD.length,initial=INITIAL,first=0,skills=false}={}) {
+  if (!PURSES.includes(initial) || ![CLASSIC.length,BOARD.length].includes(size) || !LENGTHS.includes(limit) || !Array.isArray(players) || players.length<2 || players.length>MAX_PLAYERS ||
+    !Number.isInteger(first) || first<0 || first>=players.length ||
     new Set(players.map(p=>p.character)).size!==players.length || players.some(p=>!Number.isInteger(p.character)||!CHARACTERS[p.character])) {
     throw new Error('对局设置不正确');
   }
   const s = {
     version:SAVE_VERSION, initial, seed:(seed ?? Math.floor(Math.random()*0x100000000)) >>> 0,
-    round:1, limit, turn:0, phase:'ready', built:false, steps:0, dice:[], move:null, offer:null, info:null,
+    round:1, limit, turn:first, phase:'ready', built:false, steps:0, dice:[], move:null, offer:null, info:null,
     players:players.map((p,i)=>({
       name:Array.from(p.name?.trim() || CHARACTERS[p.character].name).slice(0,6).join(''),
       character:p.character, bot:i!==0 && !!p.bot, pos:0, cash:initial, items:[1,1,1],
@@ -69,8 +78,10 @@ export function createGame({players=templates(),limit=50,seed,size=BOARD.length,
     })),
     land:Array(size).fill(null), stamp:null, logs:[], questions:[], events:[]
   };
-  log(s,'荆楚之旅开始，每人获得 '+money(initial)+' 金币。',-1,'flag');
-  log(s,'头一个出发咧！',0,'dice');
+  if(first) s.offset=first;
+  if(skills) s.skills=true;
+  log(s,'荆楚之旅开始'+(skills?'（荆楚奇才）':'')+'，每人获得 '+money(initial)+' 金币。',-1,'flag');
+  log(s,'头一个出发咧！',first,'dice');
   return s;
 }
 
@@ -127,7 +138,7 @@ function draw(s,key,n) {
 }
 function log(s,text,pid=s.turn,mark='') {
   s.logs.unshift({round:s.round,pid,text,mark});
-  if(s.logs.length>800) s.logs.length=800;
+  if(s.logs.length>1200) s.logs.length=1200;
 }
 function finish(s,message,note='',tone='normal') {
   s.phase='end';
@@ -210,19 +221,21 @@ function step(s) {
   const trip=movement(s);
   p.pos=trip?(trip.from+trip.done+1)%s.land.length:nextSpot(s,1);
   if(p.pos===0) {
-    p.cash+=LAP;
+    const award=lapAward(s);
+    p.cash+=award;
     p.laps++;
-    log(s,'经过起点，领取 '+LAP+' 金币。',s.turn,'flag');
+    log(s,'经过起点，领取 '+award+' 金币。',s.turn,'flag');
   }
   if(--s.steps===0) s.phase='land';
 }
 export const stampAward=n=>n%4===0?300:60;
+export const stampAwardFor=(s,n,pid=s.turn)=>stampAward(n)+(hasSkill(s,3,pid)?40:0);
 function collect(s,b) {
   const p=current(s);
   s.stamp=null;
   if(!(b.art>=20) || p.stamps.includes(b.art-20)) return;
   p.stamps.push(b.art-20);
-  const prize=stampAward(p.stamps.length);
+  const prize=stampAwardFor(s,p.stamps.length);
   p.cash+=prize;
   s.stamp={id:b.art-20,prize};
   log(s,'点亮「'+b.name+'」印记，已集 '+p.stamps.length+' / '+ALBUM.length+'，获得 '+prize+' 金币。',s.turn,'stamp');
@@ -284,7 +297,7 @@ function settle(s) {
     case 'start':
       p.cash+=150;
       log(s,'刚好停到起点，再拿 150 金币。');
-      finish(s,'回起点咧，双喜临门！','+650 金币','plus');
+      finish(s,'回起点咧，双喜临门！','+'+(lapAward(s)+150)+' 金币','plus');
       break;
     case 'rail': {
       // Three routes chosen from three different parts of the province.
@@ -334,7 +347,7 @@ function choose(s,value) {
       if(value!=='skip' && !int(value,0,b.notes.length-1)) return false;
       const matched=value===o.sequence[o.cursor];
       if(matched && ++o.cursor<o.sequence.length) return true;
-      const prize=matched?320:80;
+      const prize=festivalPrize(s,matched);
       p.cash+=prize;
       const result=matched?'演出圆满':value==='skip'?'观演留念':'再接再厉';
       log(s,'参加'+b.title+'，'+result+'，获得 '+prize+' 金币。');
@@ -366,21 +379,23 @@ function choose(s,value) {
       if(value!=='ok') return false;
       applyEvent(s);
       break;
-    case 'rail':
+    case 'rail': {
+      const fare=ticketCost(s);
       if(value==='skip') {
         log(s,'在高铁站歇了哈子，领到 80 金币。');
         p.cash+=80;
         finish(s,'在高铁站歇脚','+80 金币','plus');
-      } else if(o.options.includes(value) && p.cash>=TICKET) {
-        p.cash-=TICKET;
+      } else if(o.options.includes(value) && p.cash>=fare) {
+        p.cash-=fare;
         s.move={kind:'rail',from:p.pos};
         s.dice=[];
         p.pos=value;
         s.phase='land';
         s.offer=null;
-        log(s,'花 '+TICKET+' 金币乘高铁直达'+boardFor(s)[value].name+'。');
+        log(s,'花 '+fare+' 金币乘高铁直达'+boardFor(s)[value].name+'。');
       } else return false;
       break;
+    }
     case 'gift': {
       if(!Number.isInteger(value) || !ITEMS[value]) return false;
       const result=giveCard(s,value);
@@ -393,7 +408,7 @@ function choose(s,value) {
       if(o.tale&&value==='text'){delete o.tale;return true;}
       if(o.kind==='visit' && value==='skip') {settle(s);break;}
       if(!Number.isInteger(value) || !o.order.includes(value)) return false;
-      const visit=o.kind==='visit',right=o.order[value]===0, prize=visit?(right?80:0):(right?300:60);
+      const visit=o.kind==='visit',right=o.order[value]===0, prize=visit?visitPrize(s,right):quizPrize(s,right);
       if(right) p.correct++;
       p.cash+=prize;
       log(s,'在'+b.name+(visit?'':'摊')+(right?'答对啦':'差一点点')+(prize?'，获得 '+prize+' 金币。':'。'));
@@ -422,7 +437,7 @@ function nextTurn(s) {
   // Rotate the first seat by one each round (ABCD, BCDA, CDAB, DABC).
   // Positions are counted even for eliminated players, so no survivor is skipped.
   const n=s.players.length;
-  const first=(s.round-1)%n;
+  const first=((s.offset||0)+s.round-1)%n;
   let next=(s.turn+1)%n;
   while(next!==first && s.players[next].out) next=(next+1)%n;
   if(next===first) {
@@ -480,25 +495,26 @@ export function act(s,a) {
 
 function desirability(s,id,fees=0) {
   const p=current(s), b=boardFor(s)[id], lot=s.land[id];
-  if(b.type==='festival') return 210;
+  const stampBonus=b.art>=20&&!p.stamps.includes(b.art-20)?stampAwardFor(s,p.stamps.length+1):0;
+  if(b.type==='festival') return 210+stampBonus;
   if(b.type==='quiz') return 228;
   if(b.type==='gift') return 195;
   if(b.type==='rail') return 120;
   if(b.type==='luck') return 100;
   if(b.type==='start') return 150;
   if(!lot) {
-    if(p.cash-fees<b.price) return 0;
+    if(p.cash-fees<b.price) return stampBonus;
     const line=lineCount(s,id,s.turn);
-    return b.price * (.46 + line*.23) * Math.min(1,(s.limit-s.round+1)/5);
+    return stampBonus + b.price * (.46 + line*.23) * Math.min(1,(s.limit-s.round+1)/5);
   }
-  if(lot.owner===s.turn) return lot.level===3?180:cost(s,id)+45;
-  return -rent(s,id)*(p.items[1]?0.45:1);
+  if(lot.owner===s.turn) return stampBonus + (lot.level===3?180:cost(s,id)+45);
+  return stampBonus - rent(s,id)*(p.items[1]?0.45:1);
 }
 const decision=value=>({type:'choose',value});
 export function computer(s) {
   const p=current(s);
   if(!p.bot || !['ready','choose'].includes(s.phase)) return null;
-  const count=s.land.length, reserve=(s.players.length===2?310:500);
+  const count=s.land.length, reserve=(s.players.length===2?310:s.players.length<=4?500:580);
   if(s.phase==='ready') {
     if (!s.built && s.round < s.limit-1 && p.cash>reserve+360) {
       const spots=owns(s,s.turn).filter(b=>canUpgrade(s,b.id));
@@ -514,7 +530,7 @@ export function computer(s) {
     if(p.items[0]) {
       const options=Array.from({length:6},(_,i)=>{
         const n=i+1, dest=nextSpot(s,n);
-        return {n,score:desirability(s,dest)+(dest<=p.pos?LAP:0)};
+        return {n,score:desirability(s,dest)+(dest<=p.pos?lapAward(s):0)};
       }).sort((a,b)=>b.score-a.score);
       if(options[0].score-options[5].score>=265 || s.round>=s.limit-1 || random(s)<.12)
         return {type:'roll',mode:'fixed',value:options[0].n};
@@ -534,8 +550,9 @@ export function computer(s) {
     case 'gift':
       return decision(!p.items[0]?0:!p.items[1]?1:!p.items[2]?2:p.items[0]<CAP?0:1);
     case 'rail': {
-      const opts=[...o.options].sort((a,b)=>desirability(s,b,TICKET)-desirability(s,a,TICKET));
-      return decision(p.cash>=TICKET && desirability(s,opts[0],TICKET)>TICKET+25 ? opts[0]:'skip');
+      const fare=ticketCost(s);
+      const opts=[...o.options].sort((a,b)=>desirability(s,b,fare)-desirability(s,a,fare));
+      return decision(p.cash>=fare && desirability(s,opts[0],fare)>fare+80+25 ? opts[0]:'skip');
     }
     case 'visit':case 'quiz': return decision(o.order.indexOf(random(s)<.72?0:1+pick(s,2)));
     default: return decision('ok');
@@ -548,8 +565,8 @@ const int=(x,lo,hi)=>Number.isSafeInteger(x)&&x>=lo&&x<=hi;
 const short=(x,max)=>typeof x==='string'&&x.length<=max;
 const seatValid=(s,p)=>validId(s,p.pos) && int(p.character,0,CHARACTERS.length-1) &&
   short(p.name,12) && p.name.trim().length && Array.from(p.name).length<=6 &&
-  int(p.cash,0,1000000) && typeof p.bot==='boolean' && typeof p.out==='boolean' &&
-  int(p.laps,0,100) && int(p.correct,0,Math.max(100,QUIZ.length)) && int(p.income,0,1000000) &&
+  int(p.cash,0,5000000) && typeof p.bot==='boolean' && typeof p.out==='boolean' &&
+  int(p.laps,0,300) && int(p.correct,0,Math.max(300,QUIZ.length)) && int(p.income,0,5000000) &&
   Array.isArray(p.items) && p.items.length===ITEMS.length && p.items.every(x=>int(x,0,CAP));
 const uniqueIndices=(a,n)=>Array.isArray(a) && a.length<=n && new Set(a).size===a.length && a.every(i=>int(i,0,n-1));
 function validPrompt(s) {
@@ -565,9 +582,9 @@ function validPrompt(s) {
       if(s.version!==SAVE_VERSION || b.type!=='place' || !NEARBY[b.name]?.includes(o.q) ||
          !s.tourSeen || s.tourSeen[s.tourSeen.length-1]!==o.q) return false;
       return o.kind==='visit'?uniqueIndices(o.order,3) && o.order.length===3:
-        typeof o.right==='boolean' && o.prize===(o.right?80:0);
+        typeof o.right==='boolean' && o.prize===visitPrize(s,o.right);
     case 'quiz':return b.type==='quiz' && int(o.q,0,QUIZ.length-1) && uniqueIndices(o.order,3) && o.order.length===3;
-    case 'answer':return b.type==='quiz' && int(o.q,0,QUIZ.length-1) && typeof o.right==='boolean' && o.prize===(o.right?300:60);
+    case 'answer':return b.type==='quiz' && int(o.q,0,QUIZ.length-1) && typeof o.right==='boolean' && o.prize===quizPrize(s,o.right);
     case 'event':return b.type==='luck' && int(o.e,0,EVENTS.length-1);
     case 'gift':return b.type==='gift';
     case 'rail':return b.type==='rail' && uniqueIndices(o.options,s.land.length) && o.options.length===3 && o.options.every(id=>boardFor(s)[id].type==='place');
@@ -576,11 +593,12 @@ function validPrompt(s) {
 }
 export function validSave(s) {
   try {
-    if(!s || s.initial!==undefined&&!PURSES.includes(s.initial) || ![2,SAVE_VERSION].includes(s.version) || !LENGTHS.includes(s.limit) || !int(s.round,1,s.limit) ||
+    if(!s || s.initial!==undefined&&!PURSES.includes(s.initial) || (s.skills!==undefined&&typeof s.skills!=='boolean') || ![2,SAVE_VERSION].includes(s.version) || !LENGTHS.includes(s.limit) || !int(s.round,1,s.limit) ||
        !int(s.seed,0,0xffffffff) || typeof s.built!=='boolean' ||
        !['ready','dice','walk','land','choose','end','done'].includes(s.phase)) return false;
     const all=s.players;
-    if(!Array.isArray(all) || !int(all.length,2,4) || !int(s.turn,0,all.length-1) || all[0].bot ||
+    if(!Array.isArray(all) || !int(all.length,2,MAX_PLAYERS) || !int(s.turn,0,all.length-1) ||
+       (s.offset!==undefined&&!int(s.offset,0,all.length-1)) || all[0].bot ||
        !all.every(p=>seatValid(s,p)) || !uniqueIndices(all.map(p=>p.character),CHARACTERS.length) ||
        !all.some(p=>!p.out) || (current(s).out && s.phase!=='end' && s.phase!=='done')) return false;
     if(!Array.isArray(s.land) || ![CLASSIC.length,BOARD.length].includes(s.land.length) ||
@@ -595,10 +613,10 @@ export function validSave(s) {
       if(!all.every(p=>uniqueIndices(p.stamps,ALBUM.length) && (s.land.length===BOARD.length || !p.stamps.length))) return false;
       if(s.stamp!=null && (!int(s.stamp.id,0,ALBUM.length-1) ||
          s.stamp.id!==boardFor(s)[current(s).pos].art-20 || !current(s).stamps.includes(s.stamp.id) ||
-         s.stamp.prize!==stampAward(current(s).stamps.length))) return false;
+         s.stamp.prize!==stampAwardFor(s,current(s).stamps.length))) return false;
       if((s.phase==='dice'||s.phase==='walk') && !s.move) return false;
     }
-    if(!Array.isArray(s.logs) || !int(s.logs.length,1,800) || !s.logs.every(l=>
+    if(!Array.isArray(s.logs) || !int(s.logs.length,1,1200) || !s.logs.every(l=>
       int(l.pid,-1,all.length-1) && int(l.round,1,s.round) && short(l.text,256))) return false;
     if(!Array.isArray(s.dice) || s.dice.length>2 || !s.dice.every(d=>int(d,1,6)) || !int(s.steps,0,12)) return false;
     if(s.phase==='dice' && (!s.steps || totalPips(s.dice)!==s.steps)) return false;

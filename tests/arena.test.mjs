@@ -29,13 +29,13 @@ async function fixture(t,size=2,study=true){
   return {req,call,code,tokens,store,after,start,play,tick:ms=>{now+=ms;}};
 }
 
-test('2–4 seats, names and lobby permissions, host transfer, conditional join',async t=>{
-  const {call,code,req,tokens}=await fixture(t,4);
+test('2–6 seats, names and lobby permissions, host transfer, conditional join',async t=>{
+  const {call,code,req,tokens}=await fixture(t,6);
   const s=await call(0,'view');
-  assert.equal(new Set(s.seats.map(x=>x.character)).size,4);
-  assert.equal(new Set(s.seats.map(x=>x.name)).size,4);
-  assert.deepEqual(s.seats.map(x=>x.agent),[false,true,false,false]);
-  await assert.rejects(call(4,'join'),{code:'FULL'});
+  assert.equal(new Set(s.seats.map(x=>x.character)).size,6);
+  assert.equal(new Set(s.seats.map(x=>x.name)).size,6);
+  assert.deepEqual(s.seats.map(x=>x.agent),[false,true,false,false,false,false]);
+  await assert.rejects(call(6,'join'),{code:'FULL'});
   await assert.rejects(call(1,'start',s),{code:'PHASE'});
   await assert.rejects(req({code,ticket:tokens[1],op:'view'}),{code:'SEAT'});
   await assert.rejects(req({op:'create',name:'<foo>'}),{code:'NAME'});
@@ -45,8 +45,8 @@ test('2–4 seats, names and lobby permissions, host transfer, conditional join'
   const b=await call(1,'view');
   assert.equal(b.you,0);
   assert.ok(b.controls.includes('start'));
-  assert.equal((await call(1,'start',b)).game.players.length,3);
-  await assert.rejects(call(4,'join'),{code:'STARTED'});
+  assert.equal((await call(1,'start',b)).game.players.length,5);
+  await assert.rejects(call(6,'join'),{code:'STARTED'});
 });
 
 test('only one concurrent roll is accepted, no credentials, seeds or answers escape',async t=>{
@@ -247,3 +247,142 @@ test('a LAN invitation is offered only to the local browser and uses private add
   assert.equal(shareWithLocalBrowser({...local,socket:{remoteAddress:'192.168.2.7'}}),false);
   assert.equal(shareWithLocalBrowser({...local,headers:{...local.headers,host:'local.invalid'}}),false);
 });
+
+test('health endpoint, MCP serverInfo and package.json report the same version, and rematch rotates first seat',async t=>{
+  const {VERSION}=await import('../arena/engine.js');
+  const pkg=JSON.parse(readFileSync('package.json','utf8'));
+  assert.equal(VERSION,pkg.version);
+  const health=await (await handle(new Request('https://example.org/api/health'),()=>{})).json();
+  assert.equal(health.version,pkg.version);
+  const init=await rpc({id:1,jsonrpc:'2.0',method:'initialize',params:{protocolVersion:'2025-11-25'}});
+  assert.equal(init.result.serverInfo.version,pkg.version);
+  const {call,start,store,code}=await fixture(t,3,false);
+  const first=await start();
+  assert.equal(first.game.turn,0);
+  const r=await store.get(code);
+  r.game.phase='done';r.due=null;
+  await store.change(r,r.revision);
+  const done=await call(0,'view');
+  const lobby=await call(0,'rematch',done);
+  const r1=await call(1,'ready',lobby);
+  const r2=await call(2,'ready',r1);
+  const second=await call(0,'start',r2);
+  assert.equal(second.game.turn,1);
+});
+
+test('6-player online room (join 6, 7th FULL, play, rematch) and 200-round online config with MCP',async t=>{
+  // 1) 6-player room: join up to 6, reject 7th with FULL, start, play to completion, rematch.
+  const {call,start,after,play}=await fixture(t,6,false);
+  await assert.rejects(call(6,'join'),{code:'FULL'});
+  let s=await start(),steps=0,rolls=0;
+  assert.equal(s.game.players.length,6);
+  assert.equal(new Set(s.game.players.map(p=>p.character)).size,6);
+  while(s.status!=='done'&&++steps<2400){
+    if(s.game.turn!==s.you)s=await call(s.game.turn,'view');
+    const g=s.game;
+    if(g.phase==='ready'){
+      rolls++;
+      s=await play(s,s.legal.find(x=>x.id==='double')?.id||'roll');
+    }else if(g.phase==='dice'){
+      s=await play(s,'walk');
+    }else if(g.phase==='choose'){
+      s=await play(s,s.legal[0].id);
+    }else s=await after(s);
+  }
+  assert.equal(s.status,'done');
+  assert.ok(rolls>0&&s.game.round<=12);
+  assert.equal((await call(1,'view')).ranking.length,6);
+  assert.equal((await call(5,'view')).game.players.length,6);
+  const lobby=await call(0,'rematch',s);
+  assert.equal(lobby.status,'lobby');
+  assert.equal(lobby.seats.length,6);
+  assert.deepEqual(lobby.seats.map(v=>v.ready),[true,false,false,false,false,false]);
+  let cur=lobby;
+  for(let i=1;i<6;i++)cur=await call(i,'ready',cur);
+  const nextMatch=await call(0,'start',cur);
+  assert.equal(nextMatch.game.players.length,6);
+  assert.equal(nextMatch.game.turn,1);
+
+  // 2) 200-round online config + MCP schema & rules text.
+  const tools=(await rpc({id:2,jsonrpc:'2.0',method:'tools/list',params:{}})).result.tools;
+  const createTool=tools.find(x=>x.name==='arena_create');
+  assert.ok(createTool.inputSchema.properties.limit.enum.includes(150));
+  assert.ok(createTool.inputSchema.properties.limit.enum.includes(200));
+  const rulesRes=await rpc({id:3,jsonrpc:'2.0',method:'tools/call',params:{name:'arena_rules',arguments:{}}});
+  assert.ok(rulesRes.result.content[0].text.includes('2 到 6 人'));
+
+  const store=openStore(':memory:');t.after(()=>store.close());
+  let now=2000;
+  const req=createService(store,{clock:()=>now,stories:null});
+  const first=await req({op:'create',size:44,limit:200,initial:12000},{agent:true,subject:'a0'});
+  assert.equal(first.config.limit,200);
+  const send=(i,op,st,move)=>req({op,code:first.code,revision:op==='view'?undefined:st?.revision,move},{agent:true,subject:'a'+i});
+  let st=await send(1,'join');
+  st=await send(1,'ready',st);
+  st=await send(0,'start',st);
+  let r200Rolls=0,changes=0;
+  while(st.status!=='done'&&++changes<6000){
+    const turn=st.game.turn;
+    if(turn!==st.you)st=await send(turn,'view');
+    if(!st.legal.length){now=st.due;st=await send(turn,'view');continue;}
+    let move=st.legal[0].id;
+    if(st.game.phase==='ready')r200Rolls++;
+    if(st.game.phase==='choose'&&st.legal.some(o=>o.id==='choose:skip'))move='choose:skip';
+    st=await send(turn,'play',st,move);
+  }
+  assert.equal(st.status,'done');
+  assert.equal(st.game.round,200);
+  assert.equal(r200Rolls,400);
+});
+
+test('online lobby bots, skills mode, auto-close on human leave, and non-revision-bumping emotes',async t=>{
+  const store=openStore(':memory:');t.after(()=>store.close());
+  let now=10000;
+  const req=createService(store,{clock:()=>now,stories:null});
+  const host=await req({op:'create',name:'房主',limit:12,initial:8000,size:44,skills:true});
+  assert.equal(host.config.skills,true);
+  assert.equal(host.seats.length,1);
+
+  // Host adds 2 bots and removes 1 bot in lobby
+  const withBot1=await req({op:'addbot',code:host.code,ticket:host.ticket,revision:host.revision});
+  assert.equal(withBot1.seats.length,2);
+  assert.equal(withBot1.seats[1].bot,true);
+  assert.equal(withBot1.seats[1].ready,true);
+  assert.ok(withBot1.controls.includes('start'));
+
+  const withBot2=await req({op:'addbot',code:host.code,ticket:host.ticket,revision:withBot1.revision});
+  assert.equal(withBot2.seats.length,3);
+  const dropped=await req({op:'dropbot',code:host.code,ticket:host.ticket,revision:withBot2.revision});
+  assert.equal(dropped.seats.length,2);
+
+  // Start match with human + bot in skills mode
+  const started=await req({op:'start',code:host.code,ticket:host.ticket,revision:dropped.revision});
+  assert.equal(started.status,'playing');
+  assert.equal(started.game.skills,true);
+
+  // Send Wuhan-dialect emote without bumping revision; verify cooldown and delivery on same-revision view
+  const em=await req({op:'emote',code:host.code,ticket:host.ticket,emote:1});
+  assert.equal(em.revision,started.revision);
+  assert.equal(em.emotes.length,1);
+  assert.equal(em.emotes[0].index,1);
+  await assert.rejects(req({op:'emote',code:host.code,ticket:host.ticket,emote:2}),{code:'COOLDOWN'});
+  now+=2500;
+  const em2=await req({op:'emote',code:host.code,ticket:host.ticket,emote:2});
+  assert.equal(em2.revision,started.revision);
+  assert.equal(em2.emotes.length,2);
+  const sameView=await req({op:'view',code:host.code,ticket:host.ticket,revision:started.revision});
+  assert.equal(sameView.same,true);
+  assert.equal(sameView.emotes.length,2);
+
+  // Human can still play with original revision after emotes (no STALE!)
+  const rolled=await req({op:'play',code:host.code,ticket:host.ticket,revision:started.revision,move:'roll'});
+  assert.equal(rolled.revision,started.revision+1);
+
+  // When the last human leaves a room with only bots left (even with stale revision), room closes immediately
+  const left=await req({op:'leave',code:host.code,ticket:host.ticket,revision:started.revision});
+  assert.equal(left.left,true);
+  assert.equal(await store.get(host.code),null);
+});
+
+
+

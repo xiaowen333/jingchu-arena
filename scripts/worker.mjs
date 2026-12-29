@@ -1,5 +1,5 @@
 import {build} from 'esbuild';
-import {cp,readFile,mkdir,writeFile,copyFile,stat,rename} from 'node:fs/promises';
+import {cp,readFile,mkdir,writeFile,copyFile,stat,rename,rm} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -32,6 +32,8 @@ assert.equal(await pageResult.text(),page);
 const list=await handler.fetch(new Request('https://local.test/mcp',{method:'POST',headers:{'content-type':'application/json'},
   body:JSON.stringify({jsonrpc:'2.0',method:'tools/list',id:1})}),{});
 assert.equal((await list.json()).result.tools.length,7);
-if(existsSync('dist'))await rename('dist','.var/last-dist-'+randomUUID());
+const backup=existsSync('dist')?'.var/last-dist-'+randomUUID():null;
+if(backup)await rename('dist',backup);
 await rename(dist,'dist');
+if(backup)await rm(backup,{recursive:true,force:true});
 console.log('Worker, D1 migration and '+files.length+' web assets verified.');

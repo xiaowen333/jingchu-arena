@@ -69,7 +69,7 @@ const fragment=common+shadows+`
   uniform float cut;
   uniform vec3 eye;
   uniform float clearRadius;
-  uniform vec3 actors[4];
+  uniform vec3 actors[6];
   uniform sampler2D grain;
   void main(){
     if(pass>.5&&pos.y<-.016)discard;
@@ -104,7 +104,7 @@ const fragment=common+shadows+`
     if(leaves)col*=vec3(.6+flake.r*.554+flake.g*.238)+.14*speckle;
     else if(pos.y<1.02)col*=1.+.071*speckle;
     if(pos.y>=.996&&pos.y<1.032){
-      for(int i=0;i<4;i++){
+      for(int i=0;i<6;i++){
         vec3 a=actors[i];
         vec2 delta=(pos.xz-a.xz);
         float length2=dot(delta,delta);
@@ -239,7 +239,7 @@ export function lightRig(canvas,context,software,hd) {
   const water=new T.WebGLRenderTarget(512,320);
   const depth=new T.MeshDepthMaterial({side:T.DoubleSide});
   const uniforms={
-    grain:u(microtexture()),actors:u([point(),point(),point(),point()]),
+    grain:u(microtexture()),actors:u(Array.from({length:6},()=>point())),
     sunDown:u(0),evening:u(0),time:u(0),sun:u(sun),tintSun:u(point(1,1,1)),mist:u(hex(0xfff0ce)),skyTop:u(hex(0x409fcb)),
     shadowVP:u(new T.Matrix4().multiplyMatrices(lamp.projectionMatrix,lamp.matrixWorldInverse)),
     shadowTex:u(shade.depthTexture),shadowSize:u(size),
@@ -256,6 +256,8 @@ export function lightRig(canvas,context,software,hd) {
   const stream=new T.Mesh(new T.PlaneGeometry(156,156).rotateX(-Math.PI*.5),wave);
   stream.renderOrder=3;stream.frustumCulled=false;
   let resetShadow=true,lastReflect=-200,scale=1;
+  const skyVecs=skyColors.map(([z,h])=>[hex(z),hex(h)]);
+  const sunWarm=point(1.47,.855,.588),sunWhite=point(1,1,1);
   return {material,rim,software,canvas,
     add(scene){scene.add(skybox,stream);},
     shadow(){resetShadow=true;},
@@ -270,15 +272,15 @@ export function lightRig(canvas,context,software,hd) {
     },
     render(scene,camera,state,changing){
       const {t,skyId,boat,ripple}=state;
-      const [zen,haze]=skyColors[skyId];
-      for(let i=0;i<4;i++){
+      const [zen,haze]=skyVecs[skyId];
+      for(let i=0;i<6;i++){
         const token=state.tokens[i];
-        if(token.base.visible)uniforms.actors.value[i].copy(token.base.position);
+        if(token?.base.visible)uniforms.actors.value[i].copy(token.base.position);
         else uniforms.actors.value[i].set(100,100,100);
       }
-      uniforms.skyTop.value=hex(zen);uniforms.mist.value=hex(haze);
+      uniforms.skyTop.value.copy(zen);uniforms.mist.value.copy(haze);
       uniforms.sunDown.value=skyId===2?1:0;uniforms.evening.value=skyId===1?1:0;
-      uniforms.tintSun.value=skyId===1?point(1.47,.855,.588):point(1,1,1);
+      uniforms.tintSun.value.copy(skyId===1?sunWarm:sunWhite);
       uniforms.ripple.value.set(...ripple);
       uniforms.time.value=t;
       uniforms.eye.value.copy(camera.position);
@@ -294,7 +296,8 @@ export function lightRig(canvas,context,software,hd) {
         for(const h of hidden)h.visible=true;
         resetShadow=false;
       }
-      if(!software||state.cameraChange||t-lastReflect>1.8||lastReflect<0){
+      const reflectGap=software?1.8:(changing||state.river)?.04:.32;
+      if(state.cameraChange||t-lastReflect>reflectGap||lastReflect<0){
         stream.visible=false;
         uniforms.pass.value=1;
         mirror.copy(camera);

@@ -10,7 +10,10 @@ import timings from '../assets/scenes.json';
 let buffer,loading,epoch=0;
 const voices=new Set();
 export function unpack(url) {
-  return Uint8Array.from(atob(url.slice(url.indexOf(',')+1)),v=>v.charCodeAt(0)).buffer;
+  const bin=atob(url.slice(url.indexOf(',')+1));
+  const out=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+  return out.buffer;
 }
 function decode(url){
   if(url.startsWith('data:'))return ctx.decodeAudioData(unpack(url));

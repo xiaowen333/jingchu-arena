@@ -1,0 +1,26 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// Collection `rooms` (ID: 7-char uppercase room code /^[A-HJ-KM-NP-Z2-9]{7}$/) ->
+//   fields:
+//     rev: number (required, integer >= 1, optimistic concurrency version)
+//     expires: number (required, epoch ms timestamp for 24h room expiry)
+//     body: string (required, serialized authoritative room state JSON; never stores raw bearer tickets)
+//
+// Access Matrix:
+// Collection `rooms` ->
+//   get/list/create/update/delete: server-only (Cloud Run backend via @google-cloud/firestore service account credentials, which bypass client rules).
+//   Browser and MCP clients NEVER access Firestore directly; all client requests go through POST /api/arena and POST /mcp.
+//   Therefore, all direct client access to every document path is unconditionally denied.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /rooms/{roomCode} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

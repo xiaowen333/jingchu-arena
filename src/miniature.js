@@ -1,7 +1,8 @@
 import * as T from 'three';
 import {PI,tau,sin,cos,min,max,point,clip,lerp,build} from './sculpt.js';
-import {RX,RZ,landscape,metropolis,outlands,siteAt,mascot,flags,tokenStand,
+import {RX,RZ,landscape,metropolis,outlands,siteAt,flags,tokenStand,
   hoop,junk,railPoint,train,bridgeAngle,heron,wings,skiff,top,riverLantern,bridgeLight,sweep,foam} from './jiangcheng.js';
+import {mascot} from './crafts.js';
 import {wildlife} from './porpoise.js';
 import {cook} from './soup.js';
 import {dicePair} from './toss.js';
@@ -232,9 +233,18 @@ export function createCity(r){
       const {base,body,halo:light,cell,count,index,isCurrent}=token;
       const jump=isCurrent&&leap?clip((now-leap.start)/leap.duration):1;
       const pt=jump<1?siteAt(leap.from+ease(jump),route.length):layout.sites[cell];
-      const size=count===1?1:count===2?.878:count===4?index===0?.837:.607:index===0?.875:.68;
-      const x=(count===1?0:count===2?(index-.5)*1.044:count===4?[-.275,-.962,.414,.97][index]:[0,-.765,.765][index])*min(1,pt.w/2.38);
-      const z=count<3?0:count===4?[.379,-.228,-.041,-.473][index]:index===0?.362:-.218;
+      const size=count===1?1:count===2?.878:count===3?(index===0?.875:.68):count===4?(index===0?.837:.607):count===5?(index===0?.72:.56):(index===0?.68:.53);
+      let ox=0,oz=0;
+      if(count===2)ox=(index-.5)*1.044;
+      else if(count===3){ox=[0,-.765,.765][index];oz=index===0?.362:-.218;}
+      else if(count===4){ox=[-.275,-.962,.414,.97][index];oz=[.379,-.228,-.041,-.473][index];}
+      else if(count===5){ox=[0,-.86,.86,-.56,.56][index];oz=[.48,.24,.24,-.52,-.52][index];}
+      else if(count===6){ox=[0,-.9,.9,-.84,0,.84][index];oz=[.5,.34,.34,-.44,-.56,-.44][index];}
+      else if(count>6){
+        const a=index*tau/count;
+        ox=sin(a)*.86;oz=cos(a)*.52;
+      }
+      const x=ox*min(1,pt.w/2.38),z=oz;
       const y=top+.016+sin(jump*PI)*.688;
       base.position.copy(pt.pointAt(x*jump,z*jump,y));
       const look=Math.atan2(camera.position.x-base.position.x,camera.position.z-base.position.z);

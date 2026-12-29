@@ -22,7 +22,7 @@ export function simulate(n,limit,seed,validate=false,tourMode=0) {
   return {s,steps,choices,events};
 }
 if(import.meta.main) {
-  for(const n of [2,3,4]) for(const limit of LENGTHS) {
+  for(const n of [2,3,4,5,6]) for(const limit of LENGTHS) {
     const runs=Number(process.argv[2]||150);
     const wins=Array(n).fill(0);
     let total=0,losers=0,cash=0,decisions=0,lots=0,income=0,loser0=0;

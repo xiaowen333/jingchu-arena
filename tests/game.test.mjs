@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD, CLASSIC, ALBUM, expandedIndex, EVENTS, LINES, QUIZ } from '../src/data.js';
+import { BOARD, CLASSIC, ALBUM, CHARACTERS, expandedIndex, EVENTS, LINES, QUIZ } from '../src/data.js';
 import {
-  createGame, current, templates, act, assets, bonus, rent, refund, canUpgrade,
-  validSave, ranking, computer, INITIAL, PURSES, LAP, CAP, TICKET, LENGTHS, movement, diceText, restoreGame, stampAward
+  createGame, current, templates, act, assets, bonus, cost, rent, refund, canUpgrade,
+  validSave, ranking, computer, INITIAL, PURSES, LAP, CAP, TICKET, LENGTHS, MAX_PLAYERS, movement, diceText, restoreGame, stampAward,
+  lapAward, ticketCost, quizPrize, festivalPrize, visitPrize, stampAwardFor
 } from '../src/game.js';
 import {simulate} from './simulate.mjs';
 
@@ -307,7 +308,7 @@ test('pouch overflow is turned into cash',()=>{
   assert.equal(current(s).cash,INITIAL+150);
 });
 test('the starting seat rotates and inactive seats never get another turn',()=>{
-  for(let n=2;n<=4;n++) {
+  for(let n=2;n<=6;n++) {
     const s=newGame(n);
     const order=[];
     for(let i=0;i<n*3;i++) {
@@ -448,7 +449,7 @@ test('an extension leaves pending dice, route, money and the random stream untou
   current(s).pos=41;
   fixed(s,5);
   const before=structuredClone(s);
-  for(const value of [20,32,50,80,100]) {
+  for(const value of [20,32,50,80,100,150,200]) {
     run(s,{type:'extend',value});
     assert.equal(s.limit,value);
     assert.equal(act(s,{type:'extend',value}),false);
@@ -486,4 +487,174 @@ test('opening cash is shared by every seat, chosen explicitly and old games keep
   assert.equal(restoreGame(legacy).players[0].cash,2200);
   assert.equal(legacy.initial,2200);
 });
+
+test('bot factors rail skip bonus and album stamp milestones into route choices, and offset rotation completes full rounds',()=>{
+  const s=newGame(2,7,12);
+  s.turn=1;s.players[1].pos=8;
+  place(s,1,1,3);place(s,15,1,3);place(s,36,1,3);
+  s.phase='choose';s.offer={kind:'rail',options:[1,15,36]};
+  // Visiting an already max-level owned plot yields +180 for 120 ticket (+60 net), worse than skipping (+80).
+  assert.deepEqual(computer(s),{type:'choose',value:'skip'});
+  // When a destination completes the 4th cultural stamp (+300 milestone), riding the train beats skipping.
+  const stampStop=BOARD.findIndex(b=>b.type==='place'&&b.art>=20);
+  s.players[1].stamps=[0,1,2].map(i=>i===(BOARD[stampStop].art-20)?10:i);
+  place(s,stampStop,1,3);
+  s.offer={kind:'rail',options:[1,stampStop,36]};
+  assert.deepEqual(computer(s),{type:'choose',value:stampStop});
+  // First-seat offset rotates every seat evenly across rounds and passes save validation.
+  const rot=createGame({players:templates().slice(0,3),seed:11,limit:12,first:1});
+  assert.equal(rot.turn,1);assert.equal(rot.offset,1);assert.ok(validSave(rot));
+  assert.equal(validSave({...rot,offset:3}),false);
+  const seen=[];
+  while(rot.round===1){
+    if(rot.phase==='ready')seen.push(rot.turn);
+    act(rot,rot.phase==='ready'?{type:'roll',mode:'normal'}:rot.phase==='choose'?{type:'choose',value:rot.offer.kind==='buy'?'skip':rot.offer.kind==='rent'?'pay':rot.offer.kind==='gift'?0:rot.offer.kind==='rail'||rot.offer.kind==='festival'?'skip':rot.offer.kind==='visit'?'skip':rot.offer.kind==='quiz'?0:'ok'}:{type:'tick'});
+  }
+  assert.deepEqual(seen,[1,2,0]);
+  assert.equal(rot.turn,2);
+});
+
+test('6 Hubei cultural characters, 6-player match creation/rotation, 200-round completion and save validation',()=>{
+  assert.equal(MAX_PLAYERS,6);
+  assert.equal(CHARACTERS.length,6);
+  assert.deepEqual(CHARACTERS.map(c=>c.name),['黄鹤仔','豚小江','莲藕娃','楚凤儿','编钟童','神农猴']);
+  assert.ok(CHARACTERS.every(c=>typeof c.title==='string'&&c.title.length>=4));
+  assert.equal(new Set(CHARACTERS.map(c=>c.color)).size,6);
+  assert.deepEqual(LENGTHS,[12,20,32,50,80,100,150,200]);
+  // Default createGame() keeps 4 players and 50 rounds; templates() exposes all 6.
+  const def=createGame({seed:1});
+  assert.equal(def.players.length,4);
+  assert.equal(def.limit,50);
+  assert.equal(templates().length,6);
+  // Reject >6 players and invalid lengths.
+  assert.throws(()=>createGame({players:[...templates(6),{character:0,name:'第七人',bot:true}]}));
+  assert.throws(()=>createGame({limit:250}));
+  // 6-player match creation + full 6-seat turn rotation across 6 rounds (with elimination mid-match).
+  const g=createGame({players:templates(6),seed:42,limit:200});
+  assert.equal(g.players.length,6);
+  assert.equal(g.limit,200);
+  assert.ok(validSave(g));
+  const roundOrders=[];
+  for(let r=1;r<=6;r++){
+    const seen=[];
+    for(let i=0;i<6;i++){
+      assert.equal(g.round,r);
+      seen.push(g.turn);
+      stop(g,22);select(g,0);tick(g);
+    }
+    roundOrders.push(seen);
+  }
+  assert.deepEqual(roundOrders,[
+    [0,1,2,3,4,5],
+    [1,2,3,4,5,0],
+    [2,3,4,5,0,1],
+    [3,4,5,0,1,2],
+    [4,5,0,1,2,3],
+    [5,0,1,2,3,4]
+  ]);
+  assert.equal(g.round,7);
+  // Save validation boundaries for 6 players and 200-round matches.
+  const wide=structuredClone(g);
+  wide.round=200;wide.limit=200;
+  wide.players[5].laps=250;wide.players[5].cash=4500000;wide.players[5].income=4500000;
+  wide.logs=Array.from({length:1200},()=>({round:200,pid:5,text:'第200轮',mark:''}));
+  assert.ok(validSave(wide));
+  const tooManyLogs=structuredClone(wide);tooManyLogs.logs.push({round:200,pid:0,text:'extra',mark:''});
+  assert.equal(validSave(tooManyLogs),false);
+  const badChar=structuredClone(g);badChar.players[5].character=6;
+  assert.equal(validSave(badChar),false);
+  // Full 5-player and 6-player 150/200-round completions with save validation on every step.
+  for(const [n,limit,seed] of [[5,150,7001],[5,200,7002],[6,150,8001],[6,200,8002]]){
+    const {s}=simulate(n,limit,seed,true);
+    assert.equal(s.phase,'done');
+    assert.equal(s.players.length,n);
+    assert.equal(s.limit,limit);
+    assert.ok(s.round<=limit);
+    assert.ok(!ranking(s)[0].out);
+    assert.ok(validSave(s));
+  }
+});
+
+test('6 Hubei character passive skills activate only in skills mode and pass save validation',()=>{
+  const classic=createGame({players:templates(6),seed:55,limit:20});
+  assert.equal(classic.skills,undefined);
+  assert.equal(lapAward(classic,0),LAP);
+  assert.equal(ticketCost(classic,1),TICKET);
+  assert.equal(quizPrize(classic,true,2),300);
+  assert.equal(festivalPrize(classic,true,2),320);
+  assert.equal(stampAwardFor(classic,1,3),60);
+  assert.equal(visitPrize(classic,true,4),80);
+  assert.equal(cost(classic,1,5),200);
+
+  const s=createGame({players:templates(6),seed:55,limit:20,skills:true});
+  assert.equal(s.skills,true);
+  assert.ok(validSave(s));
+  assert.equal(validSave({...s,skills:'yes'}),false);
+
+  // 0 黄鹤仔: +80 on passing start (580 total)
+  s.turn=0;s.players[0].pos=42;
+  const c0=s.players[0].cash;
+  fixed(s,3);tick(s);
+  while(s.phase==='walk')tick(s);
+  assert.equal(s.players[0].cash,c0+LAP+80);
+
+  // 1 豚小江: half-price rail ticket (60)
+  s.turn=1;s.phase='ready';s.move=null;s.dice=[];s.steps=0;s.info=null;s.offer=null;
+  const railIdx=BOARD.findIndex(b=>b.type==='rail');
+  const c1=s.players[1].cash;
+  stop(s,railIdx);
+  assert.equal(s.offer.kind,'rail');
+  select(s,s.offer.options[0]);
+  assert.equal(s.players[1].cash,c1-60);
+
+  // 2 莲藕娃: +60 on food quiz and festival
+  s.turn=2;s.phase='ready';s.move=null;s.dice=[];s.steps=0;s.info=null;s.offer=null;
+  const quizIdx=BOARD.findIndex(b=>b.type==='quiz');
+  const c2=s.players[2].cash;
+  stop(s,quizIdx);
+  select(s,s.offer.order.indexOf(0));
+  assert.equal(s.players[2].cash,c2+360);
+  assert.ok(validSave(s));
+  select(s,'ok');
+  const festIdx=BOARD.findIndex(b=>b.type==='festival');
+  s.phase='ready';s.info=null;s.offer=null;
+  const c2f=s.players[2].cash;
+  stop(s,festIdx);
+  const stampBonus=s.stamp?s.stamp.prize:0;
+  for(const note of s.offer.sequence)select(s,note);
+  assert.equal(s.players[2].cash,c2f+stampBonus+380);
+
+  // 3 楚凤儿: +40 on album stamp
+  s.turn=3;s.phase='ready';s.move=null;s.dice=[];s.steps=0;s.info=null;s.offer=null;
+  const artIdx=BOARD.findIndex(b=>b.type==='place'&&b.art>=20);
+  const c3=s.players[3].cash;
+  stop(s,artIdx);
+  assert.equal(s.stamp.prize,100);
+  assert.equal(s.players[3].cash,c3+100);
+  assert.ok(validSave(s));
+
+  // 4 编钟童: visit quiz right answer awards 120
+  s.turn=4;s.phase='ready';s.move=null;s.dice=[];s.steps=0;s.info=null;s.offer=null;s.stamp=null;
+  const c4=s.players[4].cash;
+  s.players[4].pos=1;s.phase='land';
+  run(s,{type:'tick',tourMode:1});
+  assert.equal(s.offer.kind,'visit');
+  select(s,s.offer.order.indexOf(0));
+  assert.equal(s.players[4].cash,c4+120);
+  assert.equal(s.offer.prize,120);
+  assert.ok(validSave(s));
+
+  // 5 神农猴: 15% upgrade discount (rounded to nearest 10)
+  s.turn=5;s.phase='ready';s.built=false;s.move=null;s.dice=[];s.steps=0;s.info=null;s.offer=null;s.stamp=null;
+  place(s,1,5,1); // 黄鹤楼 price 400 -> base upgrade 200 -> 85% = 170
+  assert.equal(cost(s,1,5),170);
+  const c5=s.players[5].cash;
+  run(s,{type:'upgrade',id:1});
+  assert.equal(s.players[5].cash,c5-170);
+  assert.equal(s.land[1].level,2);
+  assert.ok(validSave(s));
+});
+
+
+
 

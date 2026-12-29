@@ -1,6 +1,6 @@
 // A sealed copy of the built client and the dependency-free Node runtime.
 // Copy an explicit list so no SQLite file, local setting or credential ships.
-import {mkdir,readFile,writeFile,copyFile,chmod,rename} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,copyFile,chmod,rename,rm} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {dirname} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -42,6 +42,8 @@ await writeFile(dest+'/开一桌.cmd',[
 ].join('\r\n'));
 await writeFile(dest+'/开一桌.command','#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec node scripts/serve.mjs --lan\n');
 await chmod(dest+'/开一桌.command',0o755);
-if(existsSync('.var/jingchu-lan'))await rename('.var/jingchu-lan','.var/previous-lan-'+randomUUID());
+const backup=existsSync('.var/jingchu-lan')?'.var/previous-lan-'+randomUUID():null;
+if(backup)await rename('.var/jingchu-lan',backup);
 await rename(dest,'.var/jingchu-lan');
+if(backup)await rm(backup,{recursive:true,force:true});
 console.log('局域网版已放到 .var/jingchu-lan');

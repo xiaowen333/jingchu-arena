@@ -1,4 +1,4 @@
-import { BOARD, ITEMS, LINES, boardFor, ALBUM, SCENES, sceneIndex } from './data.js';
+import { BOARD, ITEMS, LINES, boardFor, ALBUM, SCENES, sceneIndex, EMOTES } from './data.js';
 import { current, companion, owns, rent, BOT_TEMPO, canUpgrade, movement, diceText } from './game.js';
 import { item, avatar, esc, stylePlayer, sceneIcon, coin, coins, face, startArrow, dieIcon, cloud, icon } from './art.js';
 
@@ -72,11 +72,11 @@ function roster(s) {
     <div class="roster count-${s.players.length}">${s.players.map((p,i)=>{
       const active=s.phase!=='done'&&s.turn===i&&!p.out;
       const seat=s.network?.seats[i];
-      const tag=seat?(seat.auto?'托管':i===s.network.you?'你':seat.agent?'MCP':'真人'):p.bot?'电脑':multi?'玩家'+(i+1):'你';
+      const tag=seat?(seat.bot?'电脑':seat.auto?'托管':i===s.network.you?'你':seat.agent?'MCP':'真人'):p.bot?'电脑':multi?'玩家'+(i+1):'你';
       const lots=owns(s,i).length;
       return `<button class="player ${active?'selected':''} ${p.out?'eliminated':''}" data-action="player" data-value="${i}" style="${stylePlayer(p.character)}" aria-label="${esc(p.name)}，${tag}，持有 ${p.cash} 金币，${lots} 处地盘，查看资产">
         ${avatar(p.character)}
-        <span class="p-details"><span class="p-name"><strong>${esc(p.name)}</strong><span class="role ${p.bot?'':'self'}">${tag}</span></span>
+        <span class="p-details"><span class="p-name"><strong>${esc(p.name)}</strong><span class="role ${p.bot||seat?.bot?'':'self'}">${tag}</span></span>
           <span class="stats">${coins(p.cash)}<span class="plots">${icon('home')}${lots}</span></span></span>
         <span class="p-state">${p.out?'出局了':active?'<span class="now">在走咧</span>':icon('next')}</span>
       </button>`;
@@ -96,9 +96,33 @@ export function logLine(s,v,history=false) {
   return `<li>${history?`<span class="history-round">第 ${v.round} 轮</span>`:''}<span class="log-dot" style="--pc:${v.pid>=0?companion(s,v.pid).color:'#c38832'}"></span><span>${v.pid>=0?coloredName(s,v.pid)+' ':''}${esc(v.text)}</span></li>`;
 }
 function journal(s) {
+  const emotes=s.network?`<div class="emote-bar" role="group" aria-label="快捷武汉话喊话">${EMOTES.map((text,i)=>
+    `<button type="button" data-action="emote" data-value="${i}">${text}</button>`).join('')}</div>`:'';
   return `<div class="panel-title"><h2>${icon('scroll')}对局动态</h2>
     <button data-action="log" class="minor" aria-label="全部对局动态">${icon('expand')}</button></div>
+    ${emotes}
     <ul class="loglist">${s.logs.slice(0,12).map(v=>logLine(s,v)).join('')}</ul>`;
+}
+export function showEmote(e) {
+  const phrase=EMOTES[e?.index];
+  if(!phrase)return;
+  const host=document.querySelector('.board-frame');
+  if(!host)return;
+  let layer=host.querySelector('.emote-layer');
+  if(!layer){
+    layer=document.createElement('div');
+    layer.className='emote-layer';
+    layer.setAttribute('aria-live','polite');
+    host.append(layer);
+  }
+  while(layer.children.length>=3)layer.firstElementChild.remove();
+  const bubble=document.createElement('div');
+  bubble.className='emote-bubble';
+  bubble.style.cssText=stylePlayer(e.character??0);
+  bubble.innerHTML=`${avatar(e.character??0)}<div><small>${esc(e.name||'')}</small><b>${esc(phrase)}</b></div>`;
+  layer.append(bubble);
+  setTimeout(()=>bubble.classList.add('fade'),2700);
+  setTimeout(()=>bubble.remove(),3200);
 }
 function actionZone(s,trip,prefs) {
   const route=boardFor(s);

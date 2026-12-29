@@ -1,13 +1,15 @@
 // Shared by the private server and the Worker. Clients only propose an option
 // from this turn's menu. Mutations, dice, prices and deadlines belong here.
 import { HEARING } from '../src/curriculum.js';
-import { CHARACTERS, EVENTS, ITEMS, BOARD, CLASSIC, QUIZ, boardFor } from '../src/data.js';
+import { CHARACTERS, EMOTES, EVENTS, ITEMS, BOARD, CLASSIC, QUIZ, boardFor } from '../src/data.js';
 import { act, assets, canUpgrade, computer, cost, createGame, current, eventEffect,
-  LENGTHS, movement, nextSpot, PURSES, ranking, rent, TICKET } from '../src/game.js';
+  LENGTHS, MAX_PLAYERS, movement, nextSpot, PURSES, ranking, rent, ticketCost } from '../src/game.js';
 
+export const VERSION = '8.2.0';
 export const EXPIRY = 24 * 60 * 60 * 1000;
 export const TURN = 150000;
 export const CODE = /^[A-HJ-KM-NP-Z2-9]{7}$/;
+const EMOTE_COOLDOWN = 2000;
 const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const entropy = () => crypto.getRandomValues(new Uint32Array(1))[0];
 export function invite() {
@@ -26,15 +28,15 @@ export function insist(condition,code,message,status=400){
   if(!condition)throw new ArenaError(status,code,message);
 }
 
-function seat(room,name,agent,secret,character){
-  if(name===undefined||name==='')name=agent?'江城智将':'江城伢';
-  insist(typeof name==='string','NAME','取个一到六个字的名字撒。');
-  name=name.trim().normalize('NFC');
-  insist(/^[\p{L}\p{N}·_-]{1,6}$/u.test(name),'NAME','名字用一到六个字，汉字、字母、数字都行。');
+function seat(room,name,agent,secret,character,bot=false){
   const taken=room.seats.map(p=>p.character);
   if(!Number.isInteger(character)||!CHARACTERS[character]||taken.includes(character))
     character=CHARACTERS.findIndex((_,i)=>!taken.includes(i));
-  insist(character>=0,'FULL','人已经坐满了，另开一桌吧。',409);
+  insist(room.seats.length<MAX_PLAYERS&&character>=0,'FULL','人已经坐满了，另开一桌吧。',409);
+  if(name===undefined||name==='')name=bot?CHARACTERS[character].name:agent?'江城智将':'江城伢';
+  insist(typeof name==='string','NAME','取个一到六个字的名字撒。');
+  name=name.trim().normalize('NFC');
+  insist(/^[\p{L}\p{N}·_-]{1,6}$/u.test(name),'NAME','名字用一到六个字，汉字、字母、数字都行。');
   const exists=n=>room.seats.some(p=>p.name===n);
   if(exists(name)){
     const base=Array.from(name).slice(0,5).join('');
@@ -42,16 +44,16 @@ function seat(room,name,agent,secret,character){
     while(exists(base+i))i++;
     name=base+i;
   }
-  room.seats.push({name,character,agent,secret,ready:!room.seats.length,auto:false,left:false});
+  room.seats.push({name,character,agent,bot:!!bot,secret,ready:bot||!room.seats.length,auto:!!bot,left:false});
   return room.seats.length-1;
 }
 
 export function makeRoom(code,input,auth,now,stories){
-  const {initial=8000,limit=20,size=BOARD.length}=input;
+  const {initial=8000,limit=20,size=BOARD.length,skills=false}=input;
   insist(PURSES.includes(initial)&&LENGTHS.includes(limit)&&[BOARD.length,CLASSIC.length].includes(size),
     'OPTIONS','这桌的本钱、轮数或格子数不对咧。');
-  const room={code,revision:1,host:0,config:{initial,limit,size,stories:!!stories},seats:[],
-    game:null,due:null,expires:now+EXPIRY,match:0};
+  const room={code,revision:1,host:0,config:{initial,limit,size,stories:!!stories,skills:!!skills},seats:[],
+    game:null,due:null,expires:now+EXPIRY,match:0,emoteSeq:0,emotes:[]};
   seat(room,input.name,auth.agent,auth.secret,input.character);
   return room;
 }
@@ -104,7 +106,7 @@ export function advance(room,now){
 }
 
 export function who(room,auth){
-  return auth.secret && room.seats.findIndex(p=>!p.left&&p.secret===auth.secret&&p.agent===auth.agent);
+  return auth.secret && room.seats.findIndex(p=>!p.left&&!p.bot&&p.secret===auth.secret&&p.agent===auth.agent);
 }
 
 export function tableMoves(room,id){
@@ -131,12 +133,33 @@ export function editRoom(room,input,auth,now,stories) {
     return index;
   }
   insist(Number.isInteger(id)&&id>=0,'SEAT','座位凭据对不上，回大厅再进来吧。',403);
-  insist(input.revision===room.revision,'STALE','桌上的局面变了，先看一眼再出招。',409);
+  if(op==='emote'){
+    insist(Number.isInteger(input.emote)&&input.emote>=0&&input.emote<EMOTES.length,'EMOTE','这个表情选不得咧。');
+    const actor=room.seats[id];
+    insist(!actor.emoteAt||now-actor.emoteAt>=EMOTE_COOLDOWN,'COOLDOWN','慢点喊，歇两秒再来。',429);
+    actor.emoteAt=now;
+    room.emoteSeq=(room.emoteSeq||0)+1;
+    room.emotes=(room.emotes||[]).slice(-7);
+    room.emotes.push({seq:room.emoteSeq,seat:id,character:actor.character,name:actor.name,index:input.emote,at:now});
+    room.expires=now+EXPIRY;
+    return id;
+  }
+  if(op!=='leave')insist(input.revision===room.revision,'STALE','桌上的局面变了，先看一眼再出招。',409);
   const {game:g,seats}=room;
   if(op==='play'){
     const action=choices(room,id,stories).find(c=>c.id===input.move)?.action;
     insist(action,'TURN','还没轮到你，或者这步下不得。',409);
     execute(room,action,now);
+  }else if(op==='addbot'||op==='dropbot'){
+    insist(!g&&id===room.host,'PHASE','开局前房主才能增减电脑席位。',409);
+    if(op==='addbot'){
+      seat(room,undefined,false,null,input.character,true);
+    }else{
+      const idx=seats.findLastIndex(p=>p.bot);
+      insist(idx>=0,'PHASE','桌上没有电脑席位了。',409);
+      seats.splice(idx,1);
+      if(idx<room.host)room.host--;
+    }
   }else{
     insist(tableMoves(room,id).includes(op),'PHASE','这哈还办不到，等一哈再看。',409);
     switch(op) {
@@ -144,13 +167,13 @@ export function editRoom(room,input,auth,now,stories) {
         if(!g) {
           seats.splice(id,1);
           if(id<room.host)room.host--;
-          else if(id===room.host)room.host=0;
+          else if(id===room.host)room.host=seats.findIndex(p=>!p.bot);
         } else {
           Object.assign(seats[id],{left:true,secret:null,auto:true});
-          if(id===room.host)room.host=seats.findIndex(p=>!p.left);
+          if(id===room.host)room.host=seats.findIndex(p=>!p.left&&!p.bot);
           if(g.turn===id&&['ready','choose'].includes(g.phase))markTime(room,now);
         }
-        if(!seats.some(p=>!p.left))room.closed=true;
+        if(!seats.some(p=>!p.left&&!p.bot))room.closed=true;
         else seats[room.host].ready=true;
         break;
       case 'auto':case 'resume':
@@ -159,14 +182,14 @@ export function editRoom(room,input,auth,now,stories) {
         break;
       case 'ready':case 'unready':seats[id].ready=op==='ready';break;
       case 'start':
-        room.game=createGame({...room.config,seed:entropy(),players:seats});
+        room.game=createGame({...room.config,seed:entropy(),players:seats.map(p=>({...p,bot:false})),first:room.match%seats.length,skills:!!room.config.skills});
         room.match++;
         markTime(room,now);
         break;
       case 'rematch':
         room.host=seats.filter((p,i)=>!p.left&&i<room.host).length;
         room.seats=seats.filter(p=>!p.left);
-        room.seats.forEach((p,i)=>Object.assign(p,{ready:i===room.host,auto:false}));
+        room.seats.forEach((p,i)=>Object.assign(p,{ready:p.bot||i===room.host,auto:!!p.bot}));
         room.game=room.trip=room.due=null;
         break;
     }
@@ -218,9 +241,11 @@ export function choices(room,id,stories) {
     case 'buy':select('buy','花 '+here.price+' 买下'+here.name+'，收租 '+rent(g,p.pos));select('skip','这回算了');break;
     case 'rent':select('pay','交租 '+o.due);if(p.items[1])select('use','用免租牌');break;
     case 'gift':ITEMS.forEach((v,i)=>select(i,v.name));break;
-    case 'rail':
-      if(p.cash>=TICKET)o.options.forEach(i=>select(i,'花 '+TICKET+' 坐车克'+board[i].name));
+    case 'rail': {
+      const fare=ticketCost(g);
+      if(p.cash>=fare)o.options.forEach(i=>select(i,'花 '+fare+' 坐车克'+board[i].name));
       select('skip','歇一哈，领 80');break;
+    }
     case 'festival':
       here.notes.forEach((note,i)=>select(i,note));select('skip','看看热闹，领 80');break;
     case 'quiz':case 'visit':
@@ -240,23 +265,25 @@ export function project(room,id,now,stories,agent=false,boardRequested=false){
   const {game:g}=room;
   const result={code:room.code,revision:room.revision,match:room.match,config:room.config,
     status:!g?'lobby':g.phase==='done'?'done':'playing',you:id,host:room.host,
-    seats:room.seats.map(({character,name,agent,auto,left,ready})=>({character,name,agent,auto,left,ready})),
-    controls:tableMoves(room,id),legal:[],serverTime:now,due:room.due};
+    seats:room.seats.map(({character,name,agent,bot,auto,left,ready})=>({character,name,agent,bot:!!bot,auto,left,ready})),
+    controls:tableMoves(room,id),legal:[],serverTime:now,due:room.due,
+    emotes:(room.emotes||[]).slice(-6)};
   if(!g)return result;
   const board=boardFor(g);
   result.prompt=prompt(g,stories);
   result.legal=choices(room,id,stories).map(({id,label})=>({id,label}));
   if(room.trip)result.trip=room.trip;
   if(!agent) {
-    const {version,initial,round,limit,turn,phase,built,steps,dice,move,info,players,land,stamp,logs}=g;
+    const {version,initial,round,limit,turn,phase,built,steps,dice,move,info,players,land,stamp,logs,skills}=g;
     const offer=g.offer&&{...g.offer};
     if(offer?.order){delete offer.order;offer.options=result.prompt.options;}
-    result.game={version,initial,round,limit,turn,phase,built,steps,dice,move,info,players,land,stamp,offer,logs:logs.slice(0,50)};
+    result.game={version,initial,round,limit,turn,phase,built,steps,dice,move,info,players,land,stamp,offer,logs:logs.slice(0,50),...(skills?{skills:true}:{})};
   }else{
     const tile=b=>({id:b.id,name:b.name,type:b.type,...(b.price?{price:b.price,line:b.line}:{}),
       ...(g.land[b.id]?{...g.land[b.id],rent:rent(g,b.id)}:{})});
     result.game={round:g.round,limit:g.limit,turn:g.turn,phase:g.phase,decision:g.offer?.kind,
       dice:g.dice,info:g.info,here:tile(board[current(g).pos]),size:board.length,
+      ...(g.skills?{skills:true}:{}),
       players:g.players.map((p,i)=>({name:p.name,pos:p.pos,location:board[p.pos].name,
         cash:p.cash,assets:assets(g,i),items:Object.fromEntries(p.items.map((n,i)=>[ITEMS[i].name,n])),
         out:p.out,correct:p.correct,stamps:p.stamps.length})),logs:g.logs.slice(0,5)};

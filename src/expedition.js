@@ -5,7 +5,7 @@ import {boardFor,CHARACTERS,sceneIndex} from './data.js';
 import {hasNarratives,storyFor} from './stories.js';
 import {RiverRun,lights} from './voyage.js';
 import {VoiceWalk} from './voicewalk.js';
-import {hallFor} from './gallery.js';
+import {hallFor} from './exhibits.js';
 import {unlock,playObject,play,playNote} from './sound.js';
 import {PLACE_SOUNDS} from './place-sounds.js';
 import {clip,point,PI,sin,cos,lerp,max,min} from './sculpt.js';
@@ -92,7 +92,7 @@ class Board3D {
     this.tip=this.element.querySelector('.city-tip');
     this.panel=this.element.querySelector('.city-experience');
     this.aimDie=this.element.querySelector('.toss-guide');
-    this.settings=follow();this.clock=0;this.last=0;this.until=0;this.frameId=0;this.resizePending=true;
+    this.settings=follow();this.clock=0;this.last=0;this.until=0;this.frameId=0;this.resizePending=true;this.lastActivity=now();
     this.fingers=new Map();this.keys=new Set();
     this.ripple=[0,0,-20];this.lastRender=-1;
     this.events=new AbortController();
@@ -160,6 +160,10 @@ class Board3D {
   get special(){return this.settings.mode==='river'||this.settings.mode==='fly';}
   get free(){
     if(this.s.phase==='done')return true;
+    if(this.s.network){
+      if(!this.s.network.mine)return true;
+      return this.s.phase==='ready'||this.s.phase==='dice'&&!this.toss;
+    }
     if(current(this.s).bot)return false;
     return this.s.phase==='ready'||this.s.phase==='dice'&&!this.prefs.autoMove&&!this.toss;
   }
@@ -179,7 +183,8 @@ class Board3D {
       this.throwDrift=undefined;
     }
     this.trip=['dice','walk','land'].includes(s.phase)&&s.move?movement(s):null;
-    if(different||last.turn!==s.turn||last.pos!==q.pos&&!hopped||started){
+    const keepExploration=!different&&s.network&&!s.network.mine&&s.phase!=='done'&&(this.special||this.settings.mode==='visit');
+    if(!keepExploration&&(different||last.turn!==s.turn||last.pos!==q.pos&&!hopped||started)){
       this.exitExtra();
       if(this.settings.mode!=='map'||different)this.settings=follow();
       this.transition=null;
@@ -259,12 +264,14 @@ class Board3D {
     for(const cell of this.cells||[]){
       cell.classList.remove('mapped','label','mini','nearmark');
       cell.querySelector('.city-chip')?.remove();
-      cell.removeAttribute('aria-hidden');cell.removeAttribute('tabindex');
+      cell.removeAttribute('aria-hidden');cell.removeAttribute('tabindex');cell.inert=false;
       cell.style.removeProperty('--sx');cell.style.removeProperty('--sy');
     }
   }
   invalidate(sec=0){
-    this.until=max(this.until,now()+sec);this.dirty=true;
+    const t=now();
+    this.lastActivity=t;
+    this.until=max(this.until,t+sec);this.dirty=true;
     if(!this.frameId&&!this.paused)this.frameId=requestAnimationFrame(()=>this.render());
   }
   hint(text,ms=2060){
@@ -316,7 +323,8 @@ class Board3D {
     const sameView=!!this.pose&&this.pose.aim.distanceToSquared(nextPose.aim)<1e-9&&['heading','distance','height','fov'].every(k=>Math.abs(this.pose[k]-nextPose[k])<1e-7);
     this.pose=nextPose;
     const viewChange=this.dirty||!sameView||this.changing!==changing;
-    const minDelta=this.city.r.software?(this.host.dataset.renderer==='webgl2'?.153:.035):.016;
+    const idle=!changing&&!this.toss&&!this.special&&t-this.lastActivity>3;
+    const minDelta=this.city.r.software?(this.host.dataset.renderer==='webgl2'?.153:.035):idle?.04:.016;
     if(viewChange||t-this.lastRender>=minDelta){
       this.city.r.resize(this.w,this.h,changing,this.special);
       if(this.toss&&t>=this.toss.time+this.toss.duration*1.049){
@@ -369,6 +377,7 @@ class Board3D {
       }else{
         if(cell.classList.contains('mapped'))cell.classList.remove('mapped','mini','label');
         if(cell.getAttribute('aria-hidden')!=='true')cell.setAttribute('aria-hidden','true');
+        if(!cell.inert)cell.inert=true;
       }
     }
     const boxes=[];
@@ -382,6 +391,7 @@ class Board3D {
       cell.style.setProperty('--sy',y.toFixed(1)+'px');
       cell.classList.add('mapped');cell.classList.toggle('mini',!text);cell.classList.toggle('label',text);
       cell.removeAttribute('aria-hidden');
+      if(cell.inert)cell.inert=false;
     }
     const p=current(this.s);
     this.host.dataset.stop=String(p.pos);

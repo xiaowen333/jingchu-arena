@@ -109,10 +109,20 @@ export function sceneIndex(s,prefs) {
 }
 
 export const CHARACTERS = [
-  { name:'橘小财', color:'#ce4435', shade:'#fff0dc', item:0 },
-  { name:'豚小江', color:'#317ebb', shade:'#e4f4ff', item:1 },
-  { name:'藕小兔', color:'#258663', shade:'#e6f6e6', item:2 },
-  { name:'鹿掌柜', color:'#885cb3', shade:'#f3eaff', item:3 }
+  { name:'黄鹤仔', title:'黄鹤楼祥鹤', skill:'仙鹤迎客', skillDesc:'每次经过起点多领 80 金币', color:'#ce4435', shade:'#fff0dc', item:0 },
+  { name:'豚小江', title:'长江微笑江豚', skill:'顺江畅行', skillDesc:'乘高铁车票半价（60 金币）', color:'#317ebb', shade:'#e4f4ff', item:1 },
+  { name:'莲藕娃', title:'洪湖粉藕仙', skill:'鱼米丰年', skillDesc:'美食摊与节庆格额外奖 60 金币', color:'#258663', shade:'#e6f6e6', item:2 },
+  { name:'楚凤儿', title:'荆州火凤使', skill:'楚韵寻珍', skillDesc:'点亮图鉴印记额外奖 40 金币', color:'#b83b68', shade:'#ffeaf1', item:3 },
+  { name:'编钟童', title:'随州楚乐官', skill:'博古通今', skillDesc:'到站文化题答对奖励升至 120 金币', color:'#7d52b0', shade:'#f3eaff', item:4 },
+  { name:'神农猴', title:'神农架金丝猴', skill:'巧匠营建', skillDesc:'主动升级地盘享 85 折优惠', color:'#c47818', shade:'#fff3d6', item:5 }
+];
+export const EMOTES = [
+  '搞快点撒',
+  '蛮扎实咧！',
+  '我信了你的邪',
+  '过早了冇？',
+  '莫慌，稳倒来',
+  '这把赢麻咧'
 ];
 export const ITEMS = [
   { name:'如意骰', item:8, hint:'先看一哈前头是哪几站，甩骰子之前，1 到 6 步随你挑。' },

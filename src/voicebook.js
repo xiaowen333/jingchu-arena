@@ -89,6 +89,7 @@ export function mountVoicebook(dialog,prefs,wanted){
       action('commit',getClip(cue().id)?'替换本句':'保存到本机','save','btn primary');
     return (recordingAvailable?action('record','开始录音','mic','btn primary'):'')+action('pick','选取音频','import','btn teal');
   }
+  let navKey='';
   function paint(note=''){
     if(closed)return;
     notice=note;
@@ -103,15 +104,29 @@ export function mountVoicebook(dialog,prefs,wanted){
       tab===1?'双骰报合计点数。请把点数读得简明、清楚。':'照着读，或用家乡话说。每句最多 18 秒。';
     const builtIn=tab<7||words[c.id]||take(c.id);
     const hasClip=audio&&['idle','preview'].includes(phase);
-    panel.innerHTML=`<div class="studio-tabs" role="group" aria-label="台词类别">
-      ${cueGroups.map(([label,items],i)=>`<button data-voice="tab" data-n="${i}" aria-pressed="${i===tab}" ${disabled}>${label}<small>${items.filter(v=>getClip(v.id)).length}/${items.length}</small></button>`).join('')}
-      </div>
-      <div class="cue-nav">
-        <button data-voice="prev" aria-label="上一句" ${disabled}>${icon('back')}</button>
-        <select aria-label="选择台词" data-line ${disabled}>${list.map((v,i)=>`<option value="${i}" ${index===i?'selected':''}>${getClip(v.id)?'✓ ':''}${String(i+1).padStart(2,'0')}　${esc(v.name)}</option>`).join('')}</select>
-        <button data-voice="next" aria-label="下一句" ${disabled}>${icon('next')}</button>
-      </div>
-      <div class="cue-script">
+    let nav=panel.querySelector('.studio-nav'),stage=panel.querySelector('.studio-stage');
+    if(!nav||!stage){
+      navKey='';
+      panel.innerHTML='<div class="studio-nav"></div><div class="studio-stage"></div>';
+      nav=panel.querySelector('.studio-nav');
+      stage=panel.querySelector('.studio-stage');
+    }
+    const nextNav=tab+':'+clipCount()+':'+(busy?1:0);
+    if(navKey!==nextNav){
+      navKey=nextNav;
+      nav.innerHTML=`<div class="studio-tabs" role="group" aria-label="台词类别">
+        ${cueGroups.map(([label,items],i)=>`<button data-voice="tab" data-n="${i}" aria-pressed="${i===tab}" ${disabled}>${label}<small>${items.filter(v=>getClip(v.id)).length}/${items.length}</small></button>`).join('')}
+        </div>
+        <div class="cue-nav">
+          <button data-voice="prev" aria-label="上一句" ${disabled}>${icon('back')}</button>
+          <select aria-label="选择台词" data-line ${disabled}>${list.map((v,i)=>`<option value="${i}" ${index===i?'selected':''}>${getClip(v.id)?'✓ ':''}${String(i+1).padStart(2,'0')}　${esc(v.name)}</option>`).join('')}</select>
+          <button data-voice="next" aria-label="下一句" ${disabled}>${icon('next')}</button>
+        </div>`;
+    }else{
+      const select=nav.querySelector('[data-line]');
+      if(select&&Number(select.value)!==index)select.value=String(index);
+    }
+    stage.innerHTML=`<div class="cue-script">
         <div>${c.place?sceneIcon(c.place):icon(tab===1?'die':'mic')}${builtIn?`<button data-voice="sample" aria-pressed="${!!(sample&&stopPlayback)}" ${busy||prefs.muted?'disabled':''}>${icon(sample?'stop':'volume')}${sample?'停止':words[c.id]?'听街坊原声':'听内置配音'}</button>`:'<small>等你来配音</small>'}<small>${index+1} / ${list.length}</small></div>
         <p>“${esc(c.text)}”</p>
         ${cardControls(c.id,disabled)}
@@ -124,7 +139,7 @@ export function mountVoicebook(dialog,prefs,wanted){
       <div class="actions studio-actions">${controls()}</div>
       <input type="file" data-audio accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" hidden>
       <input type="file" data-pack accept=".json,application/json" hidden>
-      ${gaps().length?`<button class="record-by-question" data-voice="group" ${disabled}>${icon('mic')}<b>按题连录</b><span>一句接一句，录完再听</span>${icon('next')}</button>`:''}
+      ${remainingCards().length?`<button class="record-by-question" data-voice="group" ${disabled}>${icon('mic')}<b>按题连录</b><span>一句接一句，录完再听</span>${icon('next')}</button>`:''}
       <div class="pack-controls">
         <b>配音包 · ${clipCount()} 句</b>
         <button data-voice="import" ${disabled}>${icon('import')}导入</button>
@@ -200,6 +215,7 @@ export function mountVoicebook(dialog,prefs,wanted){
     const undo=phase==='remove',pack=phase==='replace',count=pending.size;
     stopPreview();phase='saving';paint('正在保存…');
     const result=await commitClips(pending);
+    navKey='';
     if(!closed)cancel(result==='failed'?'浏览器存储不可用，原录音没有改变。':
       undo?'已移除本句录音。':result==='temporary'?'浏览器未开放存储，本次有效。可导出配音包备用。':
       pack?'已导入 '+count+' 句家乡话。':'已保存。点右箭头，继续录下一句。');
@@ -262,7 +278,7 @@ export function mountVoicebook(dialog,prefs,wanted){
   paint();
   recordingsReady.then(()=>{
     if(closed)return;
-    if(wanted?.session&&gaps().length)continuous(wanted.session);
+    if(wanted?.session&&remainingCards().length)continuous(wanted.session);
     else{phase='idle';paint();}
   });
   return ()=>{

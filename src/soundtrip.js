@@ -7,7 +7,7 @@ import {hasStories} from './oral.js';
 import {JOURNEY} from './dialect.js';
 import {getClip} from './recordings.js';
 import {ambientScene,clearClue,playClue,unlock,silenceEffects} from './sound.js';
-import {hallFor} from './gallery.js';
+import {hallFor} from './exhibits.js';
 
 // A short, self-contained listening route. Each scene has a plain language
 // equivalent plus its own observation question and optional 3D destination.

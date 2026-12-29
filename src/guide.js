@@ -3,7 +3,7 @@
 import {extras,extraText,speakable,lobbyLines,recordedCards} from './quiz-dub.js';
 import {BOARD, QUIZ, boardFor} from './data.js';
 import {current,ranking} from './game.js';
-import {EXHIBITS} from './gallery.js';
+import {EXHIBITS} from './exhibits.js';
 import {icon,esc} from './art.js';
 import {loadRecordings,getClip,clipCount} from './recordings.js';
 

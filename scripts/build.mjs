@@ -102,20 +102,21 @@ for(const file of Object.keys(tracks)){
 const bundled=content.replace('<!-- quiz archive -->',()=>'<div id="quiz-audio" hidden>'+payloads.join('')+'</div>');
 // External, content-addressed textures and speech keep the first web view
 // small. The downloadable build above still embeds every file individually.
+await rm('public/assets',{recursive:true,force:true});
 await mkdir('public/assets',{recursive:true});
 const built=await build({
   entryPoints:['src/styles.css','src/app.js'],assetNames:'[name]-[hash]',entryNames:'[name]-[hash]',
+  chunkNames:'chunk-[hash]',splitting:true,format:'esm',
   outdir:'public/assets',publicPath:'/assets',bundle:true,minify:true,target:['es2020','safari15'],
   charset:'utf8',legalComments:'none',metafile:true,
   define:{__QUIZ_REVISIONS__:JSON.stringify(revisions)},
   loader:{'.mp3':'file','.webp':'file','.woff':'file'}
 });
-const webFiles=Object.keys(built.metafile.outputs).filter(path=>built.metafile.outputs[path].entryPoint);
-const pathFor=ext=>webFiles.find(path=>path.endsWith(ext)).slice(6);
+const pathFor=src=>Object.entries(built.metafile.outputs).find(([,meta])=>meta.entryPoint===src)[0].slice(6);
 const oral=study?await oralCollection(true):'';
 const live=html.replace('<!-- oral collection -->',()=>oral)
-  .replace('<style>/* stylesheet */</style>','<link rel="stylesheet" href="'+pathFor('.css')+'">')
-  .replace('<script>/* app */</script>','<script src="'+pathFor('.js')+'"></script>')
+  .replace('<style>/* stylesheet */</style>','<link rel="stylesheet" href="'+pathFor('src/styles.css')+'">')
+  .replace('<script>/* app */</script>','<script type="module" src="'+pathFor('src/app.js')+'"></script>')
   .replace('</head>',()=>'<!-- '+(license+'\n' +three+'\n'+qr).split('--').join('—')+'-->\n</head>');
 await writeFile('public/live.html',live);
 await writeFile('public/manifest.json',JSON.stringify({

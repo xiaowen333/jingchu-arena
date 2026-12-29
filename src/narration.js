@@ -2,7 +2,7 @@ import {icon,esc} from './art.js';
 import {boardFor} from './data.js';
 import {current} from './game.js';
 import {getClip} from './recordings.js';
-import {EXHIBITS} from './gallery.js';
+import {EXHIBITS} from './exhibits.js';
 import {claimNarration,stopTalking,announce,cueOnOpen} from './guide.js';
 import {captionAt,recorded,credit,hasNarratives,storyFor,useStories,onlyPeople} from './stories.js';
 import {unlock,clearClue} from './sound.js';

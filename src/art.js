@@ -94,9 +94,128 @@ export function art(type,id,cl='') {
 }
 export const item=(n,c)=>art('item',n,c);
 export const sceneIcon=(b,cl)=> b.type==='start'?startArrow:b.art!=null?art('spot',b.art,cl):item(b.item,cl);
+// Six Hubei cultural character portraits (viewBox 0 0 64 64), flat-layered with no SVG IDs so repeated tokens never collide.
+const portraits = [
+  // 0: 黄鹤仔 (黄鹤楼祥鹤) — white/cream crane, crimson crown, golden beak, auspicious cloud collar
+  '<path d="M9 64 C10 50 18 46 32 46 C46 46 54 50 55 64 Z" fill="#ce4435" stroke="#7d2118" stroke-width="1.8"/>'
+  +'<path d="M8 62 C9 52 13 47 19 49 L17 64 H8 Z M56 62 C55 52 51 47 45 49 L47 64 H56 Z" fill="#28303b" stroke="#181e26" stroke-width="1.4"/>'
+  +'<path d="M18 48 Q23 56 28 51 Q32 57 36 51 Q41 56 46 48 Q39 45 32 46 Q25 45 18 48 Z" fill="#f7c448" stroke="#9e5e12" stroke-width="1.5" stroke-linejoin="round"/>'
+  +'<circle cx="32" cy="57" r="2.2" fill="#ffd86b" stroke="#9e5e12" stroke-width="1.1"/>'
+  +'<path d="M30 11 Q32 4 38 6 Q36 9.5 34.5 11.5 Z" fill="#f6be3e" stroke="#9e5e12" stroke-width="1.2" stroke-linejoin="round"/>'
+  +'<path d="M15 33 C15 18 22 12 32 12 C42 12 49 18 49 33 C49 43 42 49 32 49 C22 49 15 43 15 33 Z" fill="#fffdf6" stroke="#3b2822" stroke-width="1.8"/>'
+  +'<path d="M15 33 L10.5 36.5 L16 39 M49 33 L53.5 36.5 L48 39" fill="#fffdf6" stroke="#3b2822" stroke-width="1.7" stroke-linejoin="round"/>'
+  +'<path d="M19 41 C23 47 41 47 45 41 C41 45 23 45 19 41 Z" fill="#efe0c6"/>'
+  +'<path d="M22.5 18.5 C23.5 11.5 27.5 9 32 9 C36.5 9 40.5 11.5 41.5 18.5 C37 16 27 16 22.5 18.5 Z" fill="#dd2e24" stroke="#851914" stroke-width="1.6" stroke-linejoin="round"/>'
+  +'<ellipse cx="29.5" cy="13.2" rx="3.5" ry="1.6" fill="#ff7966" opacity=".85"/>'
+  +'<ellipse cx="18.2" cy="36.2" rx="3.4" ry="2.1" fill="#ff9a8a" opacity=".75"/>'
+  +'<ellipse cx="45.8" cy="36.2" rx="3.4" ry="2.1" fill="#ff9a8a" opacity=".75"/>'
+  +'<ellipse cx="22.8" cy="30.5" rx="3.1" ry="3.6" fill="#1f1b24"/>'
+  +'<ellipse cx="41.2" cy="30.5" rx="3.1" ry="3.6" fill="#1f1b24"/>'
+  +'<circle cx="21.7" cy="29.2" r="1.25" fill="#fff"/><circle cx="40.1" cy="29.2" r="1.25" fill="#fff"/>'
+  +'<path d="M25.5 36 Q32 31.8 38.5 36 L32 44.5 Z" fill="#f5aa24" stroke="#99560e" stroke-width="1.5" stroke-linejoin="round"/>'
+  +'<path d="M27.3 36.8 Q32 39.2 36.7 36.8" fill="none" stroke="#b8660f" stroke-width="1.3" stroke-linecap="round"/>'
+  +'<circle cx="31" cy="35.3" r="1.1" fill="#ffe694"/>',
+
+  // 1: 豚小江 (长江微笑江豚) — rounded finless melon forehead, signature Yangtze smile, river wave splash
+  '<path d="M0 50 Q12 43 24 49 T48 48 T64 50 V64 H0 Z" fill="#2d7ab8"/>'
+  +'<circle cx="51" cy="14" r="2.6" fill="#78c9f4" stroke="#266496" stroke-width="1.2"/>'
+  +'<path d="M55.5 21 C57.5 18 59.5 19.5 57.5 23 Z" fill="#a8e0fc"/>'
+  +'<circle cx="12.5" cy="17" r="2" fill="#8fd4f8"/>'
+  +'<path d="M11 36 C11 16 20 10 32 10 C44 10 53 16 53 36 C53 48 45 55 32 55 C19 55 11 48 11 36 Z" fill="#63a4d6" stroke="#214c73" stroke-width="1.9"/>'
+  +'<ellipse cx="26.5" cy="18.8" rx="9" ry="4.2" transform="rotate(-15 26.5 18.8)" fill="#a5d4f6" opacity=".8"/>'
+  +'<path d="M14.5 39 C17.5 49.5 24 54 32 54 C40 54 46.5 49.5 49.5 39 C43 44 21 44 14.5 39 Z" fill="#e6f5ff"/>'
+  +'<path d="M14 44 C7 45 6 52 13 53 C17 53 19 49 17 45 Z M50 44 C57 45 58 52 51 53 C47 53 45 49 47 45 Z" fill="#4183ba" stroke="#214c73" stroke-width="1.6" stroke-linejoin="round"/>'
+  +'<path d="M0 56 Q16 50 32 56 T64 55 V64 H0 Z" fill="#5db4e8"/>'
+  +'<path d="M6 53.5 Q11.5 50.5 17 53.5 M47 53 Q52.5 50 58 53" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>'
+  +'<ellipse cx="16.8" cy="36.2" rx="3.4" ry="2.2" fill="#ff9bb4" opacity=".78"/>'
+  +'<ellipse cx="47.2" cy="36.2" rx="3.4" ry="2.2" fill="#ff9bb4" opacity=".78"/>'
+  +'<circle cx="21.5" cy="31.5" r="3.3" fill="#17283a"/><circle cx="42.5" cy="31.5" r="3.3" fill="#17283a"/>'
+  +'<circle cx="20.4" cy="30.2" r="1.25" fill="#fff"/><circle cx="41.4" cy="30.2" r="1.25" fill="#fff"/>'
+  +'<path d="M19 38.5 Q32 47.2 45 38.5" fill="none" stroke="#1b3e5e" stroke-width="2.4" stroke-linecap="round"/>'
+  +'<path d="M18 37.2 Q19.2 39 20.8 38.3 M46 37.2 Q44.8 39 43.2 38.3" fill="none" stroke="#1b3e5e" stroke-width="1.6" stroke-linecap="round"/>',
+
+  // 2: 莲藕娃 (洪湖粉藕仙) — wavy lotus-leaf hat, pink lotus blossom, rosy petal cheeks, cream lotus-root medallion
+  '<path d="M10 64 C11 51 19 48 32 48 C45 48 53 51 54 64 Z" fill="#258663" stroke="#14523a" stroke-width="1.8"/>'
+  +'<path d="M19 49 Q25 54 32 51 Q39 54 45 49" fill="none" stroke="#ff9cb8" stroke-width="2.4" stroke-linecap="round"/>'
+  +'<ellipse cx="32" cy="57.2" rx="9" ry="5.8" fill="#f8e5c8" stroke="#9e6a36" stroke-width="1.5"/>'
+  +'<g fill="#945d2c"><circle cx="32" cy="57.2" r="1.15"/><circle cx="27.2" cy="56" r="1.2"/><circle cx="36.8" cy="56" r="1.2"/><circle cx="29.3" cy="59.4" r="1.15"/><circle cx="34.7" cy="59.4" r="1.15"/><circle cx="32" cy="54.2" r="1.1"/></g>'
+  +'<ellipse cx="32" cy="37.5" rx="15.8" ry="13.5" fill="#ffecd6" stroke="#4a2c20" stroke-width="1.8"/>'
+  +'<path d="M16.5 34 C17 28 22 25 27 27 C24 29 21 31 16.5 34 Z M47.5 34 C47 28 42 25 37 27 C40 29 43 31 47.5 34 Z" fill="#2b2126"/>'
+  +'<ellipse cx="20.2" cy="40.6" rx="3.7" ry="2.3" transform="rotate(-12 20.2 40.6)" fill="#ff84a6" opacity=".82"/>'
+  +'<ellipse cx="43.8" cy="40.6" rx="3.7" ry="2.3" transform="rotate(12 43.8 40.6)" fill="#ff84a6" opacity=".82"/>'
+  +'<circle cx="24" cy="36.5" r="3" fill="#241b22"/><circle cx="40" cy="36.5" r="3" fill="#241b22"/>'
+  +'<circle cx="23" cy="35.3" r="1.15" fill="#fff"/><circle cx="39" cy="35.3" r="1.15" fill="#fff"/>'
+  +'<path d="M28.2 42.6 Q32 46.2 35.8 42.6" fill="none" stroke="#853b34" stroke-width="2" stroke-linecap="round"/>'
+  +'<path d="M7.5 29 Q19 34 32 31.5 Q45 34 56.5 29 Q46 23 32 23 Q18 23 7.5 29 Z" fill="#186045"/>'
+  +'<path d="M6 27.5 C10 15.5 21 13 32 13 C43 13 54 15.5 58 27.5 Q51 31.5 44 27.2 Q38 31.5 32 27.2 Q26 31.5 20 27.2 Q13 31.5 6 27.5 Z" fill="#28946b" stroke="#14523a" stroke-width="1.8" stroke-linejoin="round"/>'
+  +'<path d="M32 16 L14 25.5 M32 16 L23 26.5 M32 16 L41 26.5 M32 16 L50 25.5" stroke="#76dbab" stroke-width="1.35" stroke-linecap="round"/>'
+  +'<path d="M32 15.5 C23.5 14.5 20.5 8 26.8 7 C30 6.8 31.2 11 32 15.5 Z M32 15.5 C40.5 14.5 43.5 8 37.2 7 C34 6.8 32.8 11 32 15.5 Z" fill="#f05f8d" stroke="#99284d" stroke-width="1.35" stroke-linejoin="round"/>'
+  +'<path d="M32 4 C36.2 8 36 14 32 16.2 C28 14 27.8 8 32 4 Z" fill="#ff9ebb" stroke="#99284d" stroke-width="1.35" stroke-linejoin="round"/>'
+  +'<circle cx="32" cy="14" r="2" fill="#ffd556"/>',
+
+  // 3: 楚凤儿 (荆州火凤使) — Chu black-gold lacquerware plumes, sweeping vermilion-gold phoenix crest
+  '<path d="M16 49 C5.5 45.5 4.5 33 10.5 25 C13.5 30 16.5 33 19.5 37 Z M48 49 C58.5 45.5 59.5 33 53.5 25 C50.5 30 47.5 33 44.5 37 Z" fill="#231b26" stroke="#120d14" stroke-width="1.5" stroke-linejoin="round"/>'
+  +'<path d="M9.5 33 L16 39 M8.5 39.5 L16 44 M54.5 33 L48 39 M55.5 39.5 L48 44" stroke="#f6c042" stroke-width="1.8" stroke-linecap="round"/>'
+  +'<path d="M10 64 C11 51 19 48 32 48 C45 48 53 51 54 64 Z" fill="#231b26" stroke="#120d14" stroke-width="1.8"/>'
+  +'<path d="M18 49 L32 61 L46 49 L41 48 L32 55.5 L23 48 Z" fill="#e03a2d"/>'
+  +'<path d="M17 50 L32 62.5 L47 50" fill="none" stroke="#f6c244" stroke-width="2" stroke-linejoin="round"/>'
+  +'<path d="M27.5 23 C18 18 13.5 10.5 19 7 C23.5 8.5 27.5 15 30 22 Z M36.5 23 C46 18 50.5 10.5 45 7 C40.5 8.5 36.5 15 34 22 Z" fill="#b83b68" stroke="#631632" stroke-width="1.45" stroke-linejoin="round"/>'
+  +'<path d="M19.5 9.5 Q24 13 27.5 19.5 M44.5 9.5 Q40 13 36.5 19.5" fill="none" stroke="#f8c84c" stroke-width="1.4" stroke-linecap="round"/>'
+  +'<path d="M32 22 C26.5 14 27.5 6 32.5 3.8 C37.2 6.8 37.2 14.5 32 22 Z" fill="#e3372c" stroke="#75171c" stroke-width="1.45" stroke-linejoin="round"/>'
+  +'<path d="M32 19.5 C29.8 14 30.5 9 32.5 7.2 C34.5 9.8 34.4 14.5 32 19.5 Z" fill="#ffd454"/>'
+  +'<path d="M15.5 35 C15.5 22 22.5 17 32 17 C41.5 17 48.5 22 48.5 35 C48.5 45 41.5 50 32 50 C22.5 50 15.5 45 15.5 35 Z" fill="#b83b68" stroke="#5c1630" stroke-width="1.8"/>'
+  +'<path d="M19 36.5 C19 26.5 25 23.5 32 26.5 C39 23.5 45 26.5 45 36.5 C45 44.5 39.5 48.8 32 48.8 C24.5 48.8 19 44.5 19 36.5 Z" fill="#fff2de"/>'
+  +'<path d="M32 19.5 L35.2 25 L32 28.5 L28.8 25 Z" fill="#f7c444" stroke="#994b10" stroke-width="1.1"/>'
+  +'<ellipse cx="20.5" cy="40.2" rx="3.1" ry="1.9" fill="#ff8ea4" opacity=".78"/>'
+  +'<ellipse cx="43.5" cy="40.2" rx="3.1" ry="1.9" fill="#ff8ea4" opacity=".78"/>'
+  +'<path d="M18.5 32.5 Q22.5 31 26.5 33.8 M45.5 32.5 Q41.5 31 37.5 33.8" fill="none" stroke="#221924" stroke-width="2" stroke-linecap="round"/>'
+  +'<circle cx="23.5" cy="35" r="2.9" fill="#211824"/><circle cx="40.5" cy="35" r="2.9" fill="#211824"/>'
+  +'<circle cx="22.6" cy="33.9" r="1.1" fill="#fff"/><circle cx="39.6" cy="33.9" r="1.1" fill="#fff"/>'
+  +'<path d="M27.2 39.6 Q32 36 36.8 39.6 L32 46.2 Z" fill="#f6b736" stroke="#8f4d0e" stroke-width="1.45" stroke-linejoin="round"/>'
+  +'<circle cx="31.2" cy="39.3" r="1" fill="#ffe899"/>',
+
+  // 4: 编钟童 (随州楚乐官) — Zenghouyi bronze chime-bell cap with patina cloud-scroll & joyful face
+  '<path d="M10 64 C11 51 19 48 32 48 C45 48 53 51 54 64 Z" fill="#7d52b0" stroke="#3c2161" stroke-width="1.8"/>'
+  +'<path d="M20 49 L32 58.5 L44 49" fill="none" stroke="#f6c74a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+  +'<circle cx="32" cy="59.2" r="2.8" fill="#cfa047" stroke="#593a10" stroke-width="1.2"/>'
+  +'<path d="M14 33 L11.5 46.5 L16 48.5 L18 35 Z M50 33 L52.5 46.5 L48 48.5 L46 35 Z" fill="#7d52b0" stroke="#3c2161" stroke-width="1.5" stroke-linejoin="round"/>'
+  +'<circle cx="13.8" cy="48" r="2.3" fill="#f5c448"/><circle cx="50.2" cy="48" r="2.3" fill="#f5c448"/>'
+  +'<ellipse cx="32" cy="39.5" rx="15" ry="12.8" fill="#ffe8cc" stroke="#4a2c20" stroke-width="1.8"/>'
+  +'<ellipse cx="20.5" cy="41.5" rx="3.3" ry="2.1" fill="#ff949e" opacity=".78"/>'
+  +'<ellipse cx="43.5" cy="41.5" rx="3.3" ry="2.1" fill="#ff949e" opacity=".78"/>'
+  +'<circle cx="24" cy="38.2" r="2.9" fill="#231a24"/><circle cx="40" cy="38.2" r="2.9" fill="#231a24"/>'
+  +'<circle cx="23" cy="37.1" r="1.15" fill="#fff"/><circle cx="39" cy="37.1" r="1.15" fill="#fff"/>'
+  +'<path d="M27 43.8 Q32 49.5 37 43.8 Z" fill="#d94e4c" stroke="#752020" stroke-width="1.3" stroke-linejoin="round"/>'
+  +'<rect x="28.5" y="4.5" width="7" height="7.5" rx="2" fill="#b37c2a" stroke="#4d3110" stroke-width="1.6"/>'
+  +'<rect x="26" y="9.5" width="12" height="3.5" rx="1.6" fill="#f5c64b" stroke="#5c3a12" stroke-width="1.3"/>'
+  +'<path d="M19 13 H45 L51.5 30.5 Q32 35 12.5 30.5 Z" fill="#c28c34" stroke="#4d3110" stroke-width="1.8" stroke-linejoin="round"/>'
+  +'<path d="M27.5 14 H36.5 L38 25.5 H26 Z" fill="#dda94b" opacity=".7"/>'
+  +'<g fill="#ffe285"><circle cx="21.2" cy="17.2" r="1.45"/><circle cx="24.6" cy="17.2" r="1.45"/><circle cx="20.2" cy="21.4" r="1.45"/><circle cx="23.8" cy="21.4" r="1.45"/><circle cx="42.8" cy="17.2" r="1.45"/><circle cx="39.4" cy="17.2" r="1.45"/><circle cx="43.8" cy="21.4" r="1.45"/><circle cx="40.2" cy="21.4" r="1.45"/></g>'
+  +'<path d="M14.3 25.8 Q32 29.5 49.7 25.8 L51.5 30.5 Q32 35 12.5 30.5 Z" fill="#2a9480" stroke="#16574b" stroke-width="1.3" stroke-linejoin="round"/>'
+  +'<path d="M16.5 28.8 Q21 26.8 25.5 29.2 T34.5 29.8 T43.5 29.2 T48 28.5" fill="none" stroke="#f8d262" stroke-width="1.45" stroke-linecap="round"/>',
+
+  // 5: 神农猴 (神农架金丝猴) — fluffy golden-orange mane, iconic sky-blue face, cute ears, forest cloak
+  '<path d="M10 64 C11 52 19 49 32 49 C45 49 53 52 54 64 Z" fill="#2a7d52" stroke="#16472e" stroke-width="1.8"/>'
+  +'<path d="M18 50 Q32 56.5 46 50" fill="none" stroke="#f5b83d" stroke-width="2.5" stroke-linecap="round"/>'
+  +'<circle cx="11.5" cy="30.5" r="6.5" fill="#e68a1c" stroke="#6e360a" stroke-width="1.7"/>'
+  +'<circle cx="52.5" cy="30.5" r="6.5" fill="#e68a1c" stroke="#6e360a" stroke-width="1.7"/>'
+  +'<circle cx="12" cy="30.8" r="3.4" fill="#ffd2a8"/><circle cx="52" cy="30.8" r="3.4" fill="#ffd2a8"/>'
+  +'<path d="M12.5 34 C11 23 16 14 25 11.5 L28 5.5 L32 10 L36.5 5.5 L39 11.5 C48 14 53 23 51.5 34 L54.5 39 L49 43 C46 49.5 40 52.5 32 52.5 C24 52.5 18 49.5 15 43 L9.5 39 Z" fill="#eb8f1e" stroke="#6e360a" stroke-width="1.8" stroke-linejoin="round"/>'
+  +'<path d="M16 32 C16 20 22 15 32 15 C42 15 48 20 48 32 C48 44 41 49.5 32 49.5 C23 49.5 16 44 16 32 Z" fill="#f9bc46"/>'
+  +'<path d="M18.5 33 C18.5 22.5 24 19.5 32 22 C40 19.5 45.5 22.5 45.5 33 C45.5 42.5 40 47.8 32 47.8 C24 47.8 18.5 42.5 18.5 33 Z" fill="#9bd7f5" stroke="#4783a8" stroke-width="1.35"/>'
+  +'<ellipse cx="32" cy="24.5" rx="7" ry="2.6" fill="#c7ecfc" opacity=".7"/>'
+  +'<ellipse cx="32" cy="41.8" rx="10.2" ry="6.4" fill="#fff2d6"/>'
+  +'<ellipse cx="20.5" cy="38.2" rx="2.9" ry="1.8" fill="#ff96a4" opacity=".68"/>'
+  +'<ellipse cx="43.5" cy="38.2" rx="2.9" ry="1.8" fill="#ff96a4" opacity=".68"/>'
+  +'<circle cx="24.2" cy="31.5" r="3.3" fill="#1e1922"/><circle cx="39.8" cy="31.5" r="3.3" fill="#1e1922"/>'
+  +'<circle cx="23.1" cy="30.3" r="1.2" fill="#fff"/><circle cx="38.7" cy="30.3" r="1.2" fill="#fff"/>'
+  +'<ellipse cx="32" cy="37.4" rx="3.1" ry="2.1" fill="#cf744e"/>'
+  +'<circle cx="30.8" cy="37.4" r=".7" fill="#5c2c16"/><circle cx="33.2" cy="37.4" r=".7" fill="#5c2c16"/>'
+  +'<path d="M26.5 42.5 Q32 46.6 37.5 42.5" fill="none" stroke="#5e3118" stroke-width="2" stroke-linecap="round"/>'
+];
 export const stylePlayer=c=>'--pc:'+CHARACTERS[c].color+';--ps:'+CHARACTERS[c].shade+';';
 export function avatar(c,cl='') {
-  return '<span class="avatar '+cl+'" style="'+stylePlayer(c)+'">'+item(c)+'</span>';
+  return '<span class="avatar '+cl+'" style="'+stylePlayer(c)+'"><svg class="portrait" viewBox="0 0 64 64" aria-hidden="true">'+(portraits[c]||portraits[0])+'</svg></span>';
 }
 // A single vector face is used in the preview, throughout every hop and
 // on the receipt. There are no hidden side faces or intermediate rolls.

@@ -1,6 +1,6 @@
 import { rpc } from '../mcp/protocol.js';
 import { fail } from './service.js';
-import { ArenaError, insist } from './engine.js';
+import { ArenaError, insist, VERSION } from './engine.js';
 
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',
   'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
@@ -48,7 +48,7 @@ async function agentRequest(input,service,subject,signal){
 export async function handle(request,service,{subject,limit,host,previewHost}={}){
   const url=new URL(request.url),mcp=url.pathname==='/mcp';
   if(url.pathname==='/api/health'&&['HEAD','GET'].includes(request.method))
-    return json({ok:true,version:'8.0.0',mcp:true});
+    return json({ok:true,version:VERSION,mcp:true});
   if(!mcp&&url.pathname!=='/api/arena')return json({message:'没找到这个入口。'},404);
   if(request.method!=='POST')return json({message:'请用 POST 操作。'},405,{Allow:'POST'});
   try{

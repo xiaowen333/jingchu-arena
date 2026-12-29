@@ -46,14 +46,16 @@ export function createService(store,{stories,clock=Date.now}={}){
       insist(op==='join'||(Number.isInteger(id)&&id>=0),'SEAT','座位凭据对不上，回大厅再进来吧。',403);
       if(id>=0&&advance(room,now)){
         if(!await store.change(room,version))continue;
+        if(op==='emote'||op==='leave')continue;
         if(op!=='view'&&op!=='join')throw new ArenaError(409,'STALE','局面变了，先看一眼再出招。');
       }else if(op!=='view'){
         id=editRoom(room,input,auth,now,stories);
-        if(room.revision!==version&&!await store.change(room,version))continue;
+        if((room.revision!==version||op==='emote')&&!await store.change(room,version))continue;
         if(op==='leave')return {left:true,code};
+        if(op==='emote')return {same:true,revision:room.revision,serverTime:now,due:room.due,emotes:(room.emotes||[]).slice(-6)};
       }
       if(input.revision===room.revision&&op==='view'&&!input.board)
-        return {same:true,revision:room.revision,serverTime:now,due:room.due};
+        return {same:true,revision:room.revision,serverTime:now,due:room.due,emotes:(room.emotes||[]).slice(-6)};
       return {...project(room,id,now,stories,agent,input.board===true),...enterData};
     }
     throw new ArenaError(409,'STALE','有人抢到先了，看一哈最新局面。');
